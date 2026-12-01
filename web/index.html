@@ -2115,6 +2115,9 @@ function roModal(){const b=$('#mInfoBody');if(!b)return;b.querySelectorAll('inpu
 ['click','pointerdown'].forEach(ev=>document.addEventListener(ev,e=>{if(!RO())return;const t=e.target.closest('.task,.tcell,td.tv,[data-pt],[data-mt],[data-ci],[data-cq],[data-fre],[data-room],[data-ht],[data-rs],[data-mf],[data-pf]');if(t&&!t.closest('#mInfo')){e.preventDefault();e.stopPropagation();if(ev==='click'){const v=t.closest('[data-ht]')||t.closest('[data-rs]')||t.closest('[data-room]');if(v&&v.dataset.ht)editHotel(v.dataset.ht);else if(v&&v.dataset.rs)editResa(v.dataset.rs);else if(v&&v.dataset.room)roomClick(v.dataset.room);else toast('📱 Consultation seulement : à faire sur la tablette')}}},true));
 const remoteNoPunch=()=>RO();
 /* le chef peut pointer depuis son téléphone (lui seulement), même sans horaire prévu */
+/* salle, à partir de 21h : la clôture de caisse (photo du rapport) est obligatoire pour le dernier en salle ; s'il reste quelqu'un d'autre pointé en salle, il peut la laisser à l'autre ; si elle est déjà faite aujourd'hui, plus rien à faire */
+function salleMust(u,d){const L=PTS[d]||[];if(L.some(e=>e.ferm))return'no';
+  const others=L.filter(e=>!e.out&&e.uid!==u.id&&userById(e.uid)&&poste(userById(e.uid))==='salle'&&!userById(e.uid).libre);return others.length?'ask':'must'}
 /* salle : avant l'heure minimale de fermeture (21h par défaut), pas de question ni de photo de clôture */
 function tooEarlyClose(){const fm=(CFG.fermMin||'21:00').split(':').map(Number),mn=fm[0]*60+(fm[1]||0),x=new Date(),xm=x.getHours()*60+x.getMinutes();return xm>=6*60&&xm<mn}
 /* heures de pointage arrondies à 5 minutes (…:45, :50, :55, :00) */
@@ -2139,9 +2142,9 @@ async function punch(uid){if(RESTRICT()&&!remoteNoPunch()&&uid!==(CUR_U()||{}).i
   if(zf==='cuisine'&&!u.libre)ferm=await new Promise(res=>info(`<h2>Départ de ${esc(u.nom)}</h2><p style="font-size:18px">Tu es le dernier en cuisine et tu fais la <b>fermeture de la cuisine</b> ?</p><p class="meta">${isMidi()?'Fermeture du midi : seulement '+esc(CFG.tasks.filter(t=>tz(t)==='cuisine'&&t.midi).map(t=>t.nom).join(', ')||'aucune tâche')+' (sans photo).':'Si oui, les tâches de nettoyage de la cuisine du jour doivent être faites (avec photo).'}</p>
       <div class="row" style="margin-top:14px"><button class="btn ghost" id="fNo" style="flex:1">Non, je pars seulement</button><button class="btn ok" id="fYes" style="flex:1">Oui, fermeture cuisine</button></div>`,
     ()=>{$('#fNo').onclick=()=>{closeInfo();res(false)};$('#fYes').onclick=()=>{closeInfo();res(true)}}));
-  else if(zf==='salle'&&!tooEarlyClose())ferm=await new Promise(res=>info(`<h2>Départ de ${esc(u.nom)}</h2><p style="font-size:18px">Tu fais la <b>fermeture de la caisse</b> ?</p><p class="meta">Si oui, la photo du rapport de caisse est obligatoire.</p>
+  else if(zf==='salle'&&!tooEarlyClose()){const sm=salleMust(u,o.d);if(sm==='must'){ferm=true;toast('🧾 Tu es le dernier en salle : le rapport de clôture de caisse est obligatoire')}else if(sm==='ask')ferm=await new Promise(res=>info(`<h2>Départ de ${esc(u.nom)}</h2><p style="font-size:18px">Tu fais la <b>fermeture de la caisse</b> ?</p><p class="meta">Si oui, la photo du rapport de caisse est obligatoire.</p>
       <div class="row" style="margin-top:14px"><button class="btn ghost" id="fNo" style="flex:1">Non, je pars seulement</button><button class="btn ok" id="fYes" style="flex:1">Oui, fermeture de caisse</button></div>`,
-    ()=>{$('#fNo').onclick=()=>{closeInfo();res(false)};$('#fYes').onclick=()=>{closeInfo();res(true)}}));
+    ()=>{$('#fNo').onclick=()=>{closeInfo();res(false)};$('#fYes').onclick=()=>{closeInfo();res(true)}}));}
   let ck=null;
   let tk=null;
   if(ferm&&zf==='cuisine'){tk=await closingChores(u,o.d,'cuisine');if(!tk)return toast('Départ non pointé : il reste des tâches de nettoyage de la cuisine à faire')}
