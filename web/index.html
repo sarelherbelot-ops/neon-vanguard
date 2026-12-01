@@ -2441,7 +2441,11 @@ $('#pAvBtn').onclick=async()=>{const d=todayS(),L=staff().filter(u=>u.role!=='bo
 const ivProds=()=>(IVS.p||[]).filter(x=>!x.del);
 const ivMoves=()=>{const L=[];for(const k in IVS)if(k!=='p'&&!k.startsWith('al_'))L.push(...(IVS[k]||[]));return L.sort((a,b)=>a.ts-b.ts)};
 function ivStock(){const q={};for(const m of ivMoves()){if(m.set!=null)q[m.pid]=m.set;else q[m.pid]=(q[m.pid]||0)+m.d}return q}
-const ivBy=()=>{const c=CUR_U();return c?c.nom:MAIN()?chMyName():'Tablette'};
+/* stock : chacun scanne avec son propre compte (nom + mot de passe), valable 3 minutes après la dernière action */
+let STK=null;const STK_MS=3*60000;
+async function ivWho(){if(STK&&STK.until>Date.now()){STK.until=Date.now()+STK_MS;return STK.u}
+  const u=await askAuth('📦 Stock — qui scanne ?',['admin','chef','emp','boss'],'Choisis ton nom et tape ton mot de passe : chacun scanne avec son propre compte.');if(!u)return null;STK={u,until:Date.now()+STK_MS};return u}
+const ivBy=()=>{if(STK&&STK.until>Date.now())return STK.u.nom;const c=CUR_U();return c?c.nom:MAIN()?chMyName():'Tablette'};
 function ivSaveP(p){p.ts=Date.now();const L=IVS.p=IVS.p||[];const i=L.findIndex(x=>x.id===p.id);if(i<0)L.push(p);else L[i]=p;put('iv:p',L)}
 function ivMove(pid,o){const ts=Date.now(),mo=ymd(new Date(ts)).slice(0,7);const m=Object.assign({id:'m'+ts.toString(36)+Math.random().toString(36).slice(2,5),pid,ts,by:ivBy()},o);(IVS[mo]=IVS[mo]||[]).push(m);put('iv:'+mo,IVS[mo]);ivAutoCmd(pid)}
 /* Alerte WhatsApp au boss : s'affiche UNIQUEMENT sur le téléphone principal (l'alerte est synchronisée), message déjà rédigé, il ne reste qu'à appuyer sur Envoyer */
@@ -2504,7 +2508,7 @@ function renderStock(){const Q=ivStock(),q=($('#ivQ').value||'').trim().toLowerC
   $('#ivList').innerHTML=h||'<p class="meta">Aucun produit. Appuie sur « 📷 Scanner un code-barre » pour ajouter la première bouteille.</p>';
   $('#ivList').querySelectorAll('[data-ivp]').forEach(el=>el.onclick=()=>ivOpen(el.dataset.ivp))}
 $('#ivQ').oninput=renderStock;
-$('#ivScan').onclick=async()=>{if(RO())return toast('📱 Consultation seulement');const c=await scanCode();if(c)ivCode(c)};
+$('#ivScan').onclick=async()=>{if(RO())return toast('📱 Consultation seulement');if(!await ivWho())return;const c=await scanCode();if(c)ivCode(c)};
 $('#ivNew').onclick=()=>{if(RO())return toast('📱 Consultation seulement');ivEdit(null,'')};
 function ivCode(code){const p=ivFind(code);if(p)ivOpen(p.id,true);else ivEdit(null,code)}
 function ivEdit(id,code){const p=id?ivProds().find(x=>x.id===id):{id:'iv'+Date.now().toString(36),code:code||'',nom:'',cat:'',unit:'',min:''};const nw=!id;
@@ -2538,11 +2542,11 @@ function ivOpen(id,scanned){const p=ivProds().find(x=>x.id===id);if(!p)return;co
     ${last.length?`<p class="meta" style="margin-top:10px">Derniers mouvements :<br>${last.map(m=>`${frD(ymd(new Date(m.ts)))} ${hhmm(m.ts)} — ${m.set!=null?'inventaire = '+m.set:(m.d>0?'+':'')+m.d} (${esc(m.by||'')})`).join('<br>')}</p>`:''}
     <div class="row" style="margin-top:10px"><button class="btn ghost" id="ivEd">✏️ Modifier</button><span class="grow"></span><button class="btn ghost" id="ivRe">📷 Scanner un autre</button><button class="btn ghost" id="iClose">Fermer</button></div>`,
     ()=>{const qv=()=>Math.max(0,Math.round(+$('#ivQt').value||0));document.querySelectorAll('[data-qq]').forEach(b=>b.onclick=()=>{$('#ivQt').value=Math.max(0,qv()+(+b.dataset.qq))});document.querySelectorAll('[data-qs]').forEach(b=>b.onclick=()=>{$('#ivQt').value=b.dataset.qs});
-      const go=(o,msg)=>{if(RO())return toast('📱 Consultation seulement');ivMove(p.id,o);closeInfo();renderStock();toast(msg+' — stock : '+(ivStock()[p.id]||0))};
+      const go=async(o,msg)=>{if(RO())return toast('📱 Consultation seulement');if(!await ivWho())return;ivMove(p.id,o);closeInfo();renderStock();toast(msg+' — stock : '+(ivStock()[p.id]||0))};
       $('#ivIn').onclick=()=>{const q=qv();if(!q)return toast('Quantité ?');go({d:q,t:'in'},'📥 +'+q+' '+p.nom)};
-      $('#ivOut').onclick=()=>{const q=qv();if(!q)return toast('Quantité ?');go({d:-q,t:'out'},'📤 −'+q+' '+p.nom)};
+      $('#ivOut').onclick=()=>{const q=qv();if(!q)return toast('Quantité ?');const st=Math.max(0,ivStock()[p.id]||0);if(q>st)return toast(st?'⛔ Impossible : il n\'en reste que '+st+'. Maximum '+st+' en sortie.':'⛔ Impossible : le stock est déjà à 0 pour '+p.nom);go({d:-q,t:'out'},'📤 −'+q+' '+p.nom)};
       $('#ivSet').onclick=()=>{go({set:qv(),t:'inv'},'📋 '+p.nom+' compté')};
-      $('#ivEd').onclick=()=>{closeInfo();ivEdit(p.id)};$('#ivRe').onclick=async()=>{closeInfo();const c=await scanCode();if(c)ivCode(c)}})}
+      $('#ivEd').onclick=()=>{closeInfo();ivEdit(p.id)};$('#ivRe').onclick=async()=>{if(!await ivWho())return;closeInfo();const c=await scanCode();if(c)ivCode(c)}})}
 $('#ivHist').onclick=()=>{const P={};for(const p of IVS.p||[])P[p.id]=p;const L=ivMoves().slice(-80).reverse();
   info(`<h2>🕘 Mouvements de stock</h2>${L.length?L.map(m=>`<div class="meta" style="padding:4px 0;border-bottom:1px solid var(--line)">${frD(ymd(new Date(m.ts)))} ${hhmm(m.ts)} — <b>${esc((P[m.pid]||{}).nom||'?')}</b> : ${m.set!=null?'inventaire = '+m.set:(m.d>0?'📥 +':'📤 ')+m.d} · ${esc(m.by||'')}</div>`).join(''):'<p class="meta">Aucun mouvement.</p>'}<div class="row" style="margin-top:10px"><span class="grow"></span><button class="btn ghost" id="iClose">Fermer</button></div>`)};
 $('#ivPrint').onclick=()=>{const Q=ivStock(),P=ivProds().sort((a,b)=>(a.cat||'~').localeCompare(b.cat||'~')||a.nom.localeCompare(b.nom)),T='style="border:1px solid #777;padding:5px 7px"';
