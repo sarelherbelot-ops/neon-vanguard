@@ -391,7 +391,7 @@ body.readonly #roBar{display:block!important}
   <div class="card"><div class="row"><div class="grow"><b>Heure minimale de fermeture de la caisse</b><div class="meta" id="fmTxt"></div></div><button class="adm-only btn sec" id="fmBtn">Modifier</button></div></div>
 </section>
 <section id="v-tips" class="hidden">
-  <div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><h2 class="grow" style="margin:0">💰 Pourboires</h2><button class="btn ghost sm" id="tpAnch">⚙ Début des périodes</button></div>
+  <div class="card"><div class="row" style="gap:8px;flex-wrap:wrap"><h2 class="grow" style="margin:0">💰 Pourboires</h2></div>
     <div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost" id="tpPrev">◀</button><div class="grow" id="tpPer" style="text-align:center"></div><button class="btn ghost" id="tpNext">▶</button></div></div>
   <div class="card"><div class="row"><h3 class="grow" style="margin:0">Pourcentage de chacun</h3><button class="btn sec" id="tpPrint">🖨 Imprimer / PDF</button></div><div id="tpTab" style="margin-top:8px;overflow-x:auto"></div></div>
   <div class="card"><div class="row"><h3 class="grow" style="margin:0">Montant à partager <span class="meta" style="font-weight:400">(facultatif)</span></h3><button class="btn ghost" id="tpAdd">➕ Ajouter un montant</button></div><div id="tpList" style="margin-top:8px"></div></div>
@@ -2609,22 +2609,25 @@ function eanFromImage(img){const{width:W,height:H,data:D}=img;const g=(x,y)=>{co
   const tryLine=line=>{for(const fn of[l=>eanRunsEdge(l,.08),l=>eanRunsEdge(l,.035),l=>eanRunsEdge(l,.16),eanRuns]){const R=fn(line);if(!R)continue;let c=eanDecodeRuns(R);if(c)return c;R.reverse();c=eanDecodeRuns(R);if(c)return c}return null};
   for(const f of[.5,.48,.52,.46,.54,.44,.56]){const y=Math.round(H*f),L=new Float32Array(W);for(let x=0;x<W;x++)L[x]=g(x,y);const c=tryLine(L);if(c)return c}
   for(const f of[]){const x=Math.round(W*f),L=new Float32Array(H);for(let y=0;y<H;y++)L[y]=g(x,y);const c=tryLine(L);if(c)return c}return null}
-/* ======== POURBOIRES : partage au prorata des heures pointées, par période de 2 semaines ======== */
-const tpAnchor=()=>CFG.tipAnchor||monday(todayS());
-function tpStart(d){const a=tpAnchor(),n=Math.round((parse(d)-parse(a))/864e5);return addD(a,Math.floor(n/14)*14)}
+/* ======== POURBOIRES : partage au prorata des heures pointées, par mois (du 1er au dernier jour) ======== */
+const tpStart=d=>d.slice(0,7)+'-01';
+const tpEnd=s=>{const y=+s.slice(0,4),m=+s.slice(5,7);return s.slice(0,8)+pad(new Date(y,m,0).getDate())};
+const tpMoveM=(s,n)=>{const y=+s.slice(0,4),m=+s.slice(5,7)-1+n,d=new Date(y,m,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-01'};
+/* anciennes périodes de 2 semaines : les montants sont rangés dans le bon mois */
+function tpMigrate(){let ch=0;for(const k of Object.keys(TPS)){if(k.slice(8)==='01')continue;const o=TPS[k];if(!o||!o.e||!o.e.length)continue;for(const x of o.e){const S=tpStart(x.d);tpObj(S).e.push(x);tpSave(S)}o.e=[];tpSave(k);ch=1}return ch}
 let tpCur=null,tpUnlock=0;
 const tpObj=s=>TPS[s]||(TPS[s]={e:[],ex:null,paid:{}});
 const tpSave=s=>put('tp:'+s,TPS[s]);
 const r05=x=>Math.round(x*20)/20,chf=x=>x.toFixed(2);
-function tpHours(s){const H={},open={};for(let i=0;i<14;i++){const d=addD(s,i);for(const e of PTS[d]||[]){if(!e.out){open[e.uid]=1;continue}H[e.uid]=(H[e.uid]||0)+countedDur(d,e)/60000}}return{H,open}}
+function tpHours(s){const H={},open={},nd=+tpEnd(s).slice(8);for(let i=0;i<nd;i++){const d=addD(s,i);for(const e of PTS[d]||[]){if(!e.out){open[e.uid]=1;continue}H[e.uid]=(H[e.uid]||0)+countedDur(d,e)/60000}}return{H,open}}
 function tpCalc(s){const o=tpObj(s),{H,open}=tpHours(s);const tot=o.e.reduce((a,x)=>a+x.amt,0);
   const ex=o.ex||CFG.users.filter(u=>u.role==='boss').map(u=>u.id);
   const ids=[...new Set([...Object.keys(H),...CFG.users.filter(u=>!u.del&&u.role!=='boss').map(u=>u.id)])].filter(id=>userById(id));
   const R=ids.map(id=>({u:userById(id),min:H[id]||0,inc:!ex.includes(id)&&(H[id]||0)>0,can:(H[id]||0)>0,open:!!open[id]}));
   const HT=R.filter(r=>r.inc).reduce((a,r)=>a+r.min,0);R.forEach(r=>{r.pct=r.inc&&HT?r.min/HT:0;r.part=r.inc&&HT?r05(tot*r.pct):0});
   R.sort((a,b)=>b.min-a.min);return{o,R,tot,HT,ex,rest:+(tot-R.reduce((a,r)=>a+r.part,0)).toFixed(2)}}
-function renderTips(){if(!CFG.tipAnchor&&!RESTRICT()){CFG.tipAnchor=monday(todayS());put('cfg',CFG)}if(!tpCur)tpCur=tpStart(todayS());const s=tpCur,e=addD(s,13),{o,R,tot,HT,rest}=tpCalc(s),fin=todayS()>e;
-  $('#tpPer').innerHTML=`<b>Du ${frD(s)} au ${frD(e)}</b>${fin?' <span class="meta">(terminée)</span>':' <span class="meta">(en cours)</span>'}`;
+function renderTips(){if(!RESTRICT())tpMigrate();if(!tpCur)tpCur=tpStart(todayS());const s=tpCur,e=tpEnd(s),{o,R,tot,HT,rest}=tpCalc(s),fin=todayS()>e;
+  $('#tpPer').innerHTML=`<b>${moisTxt(s.slice(0,7))} · du ${frD(s)} au ${frD(e)}</b>${fin?' <span class="meta">(terminée)</span>':' <span class="meta">(en cours)</span>'}`;
   $('#tpList').innerHTML=(o.e.length?o.e.slice().sort((a,b)=>a.d<b.d?-1:1).map(x=>`<div class="row" style="border-bottom:1px solid var(--line);padding:6px 0"><span style="width:90px">${frD(x.d)}</span><span class="grow meta">${esc(x.note||'')}</span><b>${chf(x.amt)} CHF</b><button class="btn ghost sm" data-tpdel="${x.id}" style="margin-left:6px">✕</button></div>`).join(''):'<p class="meta">Pas obligatoire : le pourcentage ci-dessus suffit. Mets le total ici seulement si tu veux voir les montants en CHF.</p>')
     +(tot?`<div class="row" style="margin-top:8px;font-size:20px"><span class="grow"><b>Total à partager</b></span><b>${chf(tot)} CHF</b></div>`:'');
   const TD='style="padding:6px 8px;border-bottom:1px solid var(--line);text-align:right"';
@@ -2632,23 +2635,22 @@ function renderTips(){if(!CFG.tipAnchor&&!RESTRICT()){CFG.tipAnchor=monday(today
     ${R.map(r=>`<tr style="${r.inc?'':'opacity:.5'}"><td style="padding:6px 8px;border-bottom:1px solid var(--line)"><label class="row" style="gap:6px;margin:0"><input type="checkbox" data-tpinc="${r.u.id}" ${r.inc?'checked':''} ${r.can?'':'disabled'} style="width:auto;margin:0"> <b>${esc(r.u.nom)}</b></label>${r.open?'<div class="meta" style="color:#dc2626">⚠ pointage encore ouvert</div>':''}</td>
       <td ${TD}>${hTxt(r.min)}</td><td ${TD} style="text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);font-size:${tot?15:22}px"><b>${r.inc?(Math.round(r.pct*1000)/10).toString().replace('.',',')+' %':'—'}</b></td>${tot?`<td ${TD}><b>${r.inc?chf(r.part)+' CHF':'—'}</b></td><td ${TD}>${r.inc&&r.part?`<input type="checkbox" data-tppaid="${r.u.id}" ${o.paid[r.u.id]?'checked':''} style="width:auto;margin:0">`:''}</td>`:''}</tr>`).join('')}
     <tr style="background:#f1f5f9;font-weight:700"><td style="padding:6px 8px">Total</td><td ${TD}>${hTxt(HT)}</td><td ${TD}>${HT?'100 %':''}</td>${tot?`<td ${TD}>${chf(tot-rest)} CHF</td><td ${TD}></td>`:''}</tr></table>
-    <p class="meta">Calculé tout seul avec les heures <b>pointées</b> des 2 semaines (pauses déduites, heures en plus non validées non comptées) : tu n'as rien à noter. Applique simplement ces pourcentages au total des pourboires.${tot?` Montants arrondis aux 5 centimes${Math.abs(rest)>=0.01?` (reste ${chf(rest)} CHF)`:''}.`:' Si tu veux, mets le total en bas et l\'appli calcule aussi les montants.'} Décoche une personne pour l'exclure.</p>`;
+    <p class="meta">Calculé tout seul avec les heures <b>pointées</b> du mois (pauses déduites, heures en plus non validées non comptées) : tu n'as rien à noter. Applique simplement ces pourcentages au total des pourboires.${tot?` Montants arrondis aux 5 centimes${Math.abs(rest)>=0.01?` (reste ${chf(rest)} CHF)`:''}.`:' Si tu veux, mets le total en bas et l\'appli calcule aussi les montants.'} Décoche une personne pour l'exclure.</p>`;
   $('#tpList').querySelectorAll('[data-tpdel]').forEach(b=>b.onclick=()=>{o.e=o.e.filter(x=>x.id!==b.dataset.tpdel);tpSave(s);renderTips()});
   $('#tpTab').querySelectorAll('[data-tpinc]').forEach(c=>c.onchange=()=>{const {ex}=tpCalc(s);let X=[...ex];if(c.checked)X=X.filter(x=>x!==c.dataset.tpinc);else X.push(c.dataset.tpinc);o.ex=X;tpSave(s);renderTips()});
   $('#tpTab').querySelectorAll('[data-tppaid]').forEach(c=>c.onchange=()=>{if(c.checked)o.paid[c.dataset.tppaid]=Date.now();else delete o.paid[c.dataset.tppaid];tpSave(s)})}
 async function tpGate(){if(RESTRICT())return false;if(tpUnlock>Date.now())return true;const a=await askAuth('💰 Pourboires',['admin'],'Réservé au responsable');if(!a)return false;tpUnlock=Date.now()+10*60000;return true}
-$('#tpPrev').onclick=()=>{tpCur=addD(tpCur,-14);renderTips()};$('#tpNext').onclick=()=>{tpCur=addD(tpCur,14);renderTips()};
-$('#tpAdd').onclick=()=>{const s=tpCur,e=addD(s,13),t=todayS(),dd=t>=s&&t<=e?t:e;
+$('#tpPrev').onclick=()=>{tpCur=tpMoveM(tpCur,-1);renderTips()};$('#tpNext').onclick=()=>{tpCur=tpMoveM(tpCur,1);renderTips()};
+$('#tpAdd').onclick=()=>{const s=tpCur,e=tpEnd(s),t=todayS(),dd=t>=s&&t<=e?t:e;
   info(`<h2>💰 Ajouter des pourboires</h2><label>Jour</label><input type="date" id="tpD" value="${dd}" min="${s}" max="${e}"><label>Montant (CHF)</label><input id="tpA" type="number" inputmode="decimal" step="0.05" min="0" placeholder="ex : 85.50" style="font-size:22px">
     <label>Note (facultatif)</label><input id="tpN" placeholder="ex : carte, espèces, soirée…"><div class="row" style="margin-top:12px"><span class="grow"></span><button class="btn ghost" id="iClose">Annuler</button><button class="btn ok" id="tpOk">Ajouter</button></div>`,
     ()=>{setTimeout(()=>$('#tpA').focus(),80);$('#tpOk').onclick=()=>{const a=+String($('#tpA').value).replace(',','.'),d=$('#tpD').value;if(!(a>0))return toast('Montant ?');if(!d)return toast('Jour ?');
       const S=tpStart(d);tpObj(S).e.push({id:'t'+Date.now().toString(36),d,amt:Math.round(a*100)/100,note:$('#tpN').value.trim()});tpSave(S);tpCur=S;closeInfo();renderTips();toast('💰 +'+chf(a)+' CHF')}})};
 $('#tpPrint').onclick=()=>{const s=tpCur,{R,tot,rest}=tpCalc(s),T='style="border:1px solid #777;padding:6px 8px"',I=R.filter(r=>r.inc);
-  $('#printArea').innerHTML=`<style>@page{size:A4;margin:14mm}</style><div style="font-family:sans-serif"><h2 style="margin:0">${esc(CFG.nom||'')} — Partage des pourboires</h2><p>Période du <b>${frD(s)}</b> au <b>${frD(addD(s,13))}</b>${tot?` · Total : <b>${chf(tot)} CHF</b>`:''}</p>
+  $('#printArea').innerHTML=`<style>@page{size:A4;margin:14mm}</style><div style="font-family:sans-serif"><h2 style="margin:0">${esc(CFG.nom||'')} — Partage des pourboires</h2><p>Période du <b>${frD(s)}</b> au <b>${frD(tpEnd(s))}</b>${tot?` · Total : <b>${chf(tot)} CHF</b>`:''}</p>
     <table style="border-collapse:collapse;width:100%;font-size:13px"><tr><th ${T}>Personne</th><th ${T}>Heures pointées</th><th ${T}>%</th><th ${T}>Part (CHF)</th><th ${T} style="width:34%">Signature (reçu)</th></tr>
     ${I.map(r=>`<tr><td ${T}><b>${esc(r.u.nom)}</b></td><td ${T} align="right">${hTxt(r.min)}</td><td ${T} align="right">${Math.round(r.pct*1000)/10} %</td><td ${T} align="right"><b>${tot?chf(r.part):''}</b></td><td ${T} style="height:11mm"></td></tr>`).join('')}</table>
-    <p style="font-size:11px;color:#555">Partage au prorata des heures pointées sur 2 semaines.${tot?' Arrondi aux 5 centimes'+(Math.abs(rest)>=0.01?' (reste '+chf(rest)+' CHF)':'')+'.':' Part = total des pourboires × pourcentage.'}</p></div>`;outDoc('Pourboires_'+s,0)};
-$('#tpAnch').onclick=async()=>{const v=prompt('Premier jour d\'une période de 2 semaines (AAAA-MM-JJ, un lundi) :',tpAnchor());if(!v)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||isNaN(parse(v)))return toast('Date invalide');CFG.tipAnchor=monday(v);put('cfg',CFG);tpCur=null;renderTips();toast('Périodes à partir du '+frD(CFG.tipAnchor))};
+    <p style="font-size:11px;color:#555">Partage au prorata des heures pointées sur le mois.${tot?' Arrondi aux 5 centimes'+(Math.abs(rest)>=0.01?' (reste '+chf(rest)+' CHF)':'')+'.':' Part = total des pourboires × pourcentage.'}</p></div>`;outDoc('Pourboires_'+s,0)};
 /* ======== AVIS CLIENTS : QR code → page web publique → avis chiffrés (clé publique du restaurant) → boîte → appli ======== */
 const AV_BOX='https://explordinateur-plan-nettoyage-avis.hf.space/api/b/',AV_PAGE='https://explordinateur-avis-clients.static.hf.space/';
 const b64u=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
