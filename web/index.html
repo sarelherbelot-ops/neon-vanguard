@@ -2127,6 +2127,7 @@ async function punch(uid){if(RESTRICT()&&!remoteNoPunch()&&uid!==(CUR_U()||{}).i
   let photo=null;
   const repas='emporter'; // repas compté d'office (invisible dans l'appli, sans pause déduite)
   const mt=await myTasksBlock(u,o.d);if(!mt)return toast('Départ non pointé : tâche de ménage à faire');
+  if(!await tempBlock(u,o.d))return toast('Départ non pointé : températures des frigos pas relevées');
   let ferm=false;
   const zf=poste(u);
   if(zf==='cuisine'&&!u.libre)ferm=await new Promise(res=>info(`<h2>Départ de ${esc(u.nom)}</h2><p style="font-size:18px">Tu es le dernier en cuisine et tu fais la <b>fermeture de la cuisine</b> ?</p><p class="meta">${isMidi()?'Fermeture du midi : seulement '+esc(CFG.tasks.filter(t=>tz(t)==='cuisine'&&t.midi).map(t=>t.nom).join(', ')||'aucune tâche')+' (sans photo).':'Si oui, les tâches de nettoyage de la cuisine du jour doivent être faites (avec photo).'}</p>
@@ -2151,6 +2152,14 @@ async function punch(uid){if(RESTRICT()&&!remoteNoPunch()&&uid!==(CUR_U()||{}).i
   savePts(o.d);renderPoint();if(o.e.oubli)setTimeout(()=>toastRed('⚠ '+u.nom+' n\'a pas fait : '+o.e.oubli.join(', ')),2500);
   toast(o.e.fermCuis?'Fermeture cuisine — départ à '+hms(o.e.out)+' — '+dur(countedDur(o.d,o.e))+' comptées ✔':(ferm?(o.e.choresEnd?'Clôture à '+hhmm(ck.ts)+' + tâches finies — fin de service à ':'Clôture — fin de service à '):'Départ pointé à ')+hms(o.e.out)+' — '+dur(countedDur(o.d,o.e))+' comptées ✔')}
 
+/* ---- départ : au moins un service (matin ou soir) avec les températures de tous les frigos relevées ---- */
+function tempDone(d){const F=CFG.frigos||[];if(!F.length)return true;return tslots().some(sl=>F.every(f=>trec(d,f.id,sl)))}
+async function tempBlock(u,d){if(u.libre||tempDone(d))return true;
+  const go=await new Promise(res=>info(`<h2>⛔ Départ bloqué</h2><p style="font-size:17px">Tu ne peux pas pointer ton départ : les <b>températures des frigos</b> n'ont pas été relevées aujourd'hui.</p>
+    <p class="meta">Il faut au moins un service (${tslots().map(esc).join(' ou ')}) avec <b>tous</b> les frigos et congélateurs relevés.</p>
+    <div class="row" style="margin-top:12px"><button class="btn ghost" id="tbNo">Fermer</button><span class="grow"></span><button class="btn ok" id="tbGo">🌡 Relever les températures</button></div>`,
+    ()=>{$('#tbNo').onclick=()=>{closeInfo();res(false)};$('#tbGo').onclick=()=>{closeInfo();res(true)}}));
+  if(go){try{show('jour')}catch(e){}}return false}
 /* ---- fermeture : toutes les tâches de la salle du jour doivent être faites ---- */
 const PENDCK={};
 function choresLeft(d,z){return due(d).filter(t=>tz(t)===(z||'salle')&&!rec(d,t.id))}
