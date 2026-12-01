@@ -2114,6 +2114,8 @@ function roModal(){const b=$('#mInfoBody');if(!b)return;b.querySelectorAll('inpu
 ['click','pointerdown'].forEach(ev=>document.addEventListener(ev,e=>{if(!RO())return;const t=e.target.closest('.task,.tcell,td.tv,[data-pt],[data-mt],[data-ci],[data-cq],[data-fre],[data-room],[data-ht],[data-rs],[data-mf],[data-pf]');if(t&&!t.closest('#mInfo')){e.preventDefault();e.stopPropagation();if(ev==='click'){const v=t.closest('[data-ht]')||t.closest('[data-rs]')||t.closest('[data-room]');if(v&&v.dataset.ht)editHotel(v.dataset.ht);else if(v&&v.dataset.rs)editResa(v.dataset.rs);else if(v&&v.dataset.room)roomClick(v.dataset.room);else toast('📱 Consultation seulement : à faire sur la tablette')}}},true));
 const remoteNoPunch=()=>RO();
 /* le chef peut pointer depuis son téléphone (lui seulement), même sans horaire prévu */
+/* heures de pointage arrondies à 5 minutes (…:45, :50, :55, :00) */
+const r5=t=>Math.round(Math.floor(t/60000)/5)*300000;
 async function punch(uid){if(RESTRICT()&&!remoteNoPunch()&&uid!==(CUR_U()||{}).id)return toast('Depuis ton téléphone, tu peux pointer seulement pour toi');if(remoteNoPunch())return info(`<h2>⏱ Pointage sur la tablette uniquement</h2><p style="font-size:17px">Depuis ton téléphone, tu peux tout consulter, mais <b>le pointage se fait sur la tablette du restaurant</b>, ou sur ton téléphone pendant tes heures prévues au planning (à partir de 15 min avant le début).</p><div class="row" style="margin-top:10px"><span class="grow"></span><button class="btn ok" id="iClose">OK</button></div>`);const u=userById(uid),o=openShift(uid);
   const who=await new Promise(res=>{ // demande le mot de passe du compte choisi uniquement
     $('#aTitle').textContent=(o?'Départ — ':'Arrivée — ')+u.nom;$('#aSub').textContent='Tape ton mot de passe pour pointer.';
@@ -2123,7 +2125,7 @@ async function punch(uid){if(RESTRICT()&&!remoteNoPunch()&&uid!==(CUR_U()||{}).i
     $('#aOk').onclick=async()=>{if(!u.hash)return toast('Pas de mot de passe : demander à l\'administrateur');
       if(!await checkPwd(u,$('#aPwd').value))return toast('Mot de passe incorrect');done(u)}});
   if(!who)return;
-  if(!o){const d=todayS(),tIn=Date.now();let pIn=null;
+  if(!o){const d=todayS(),tIn=r5(Date.now());let pIn=null;
     const ne={id:'p'+tIn.toString(36),uid,nom:u.nom,in:tIn};if(pIn)ne.photoIn=pIn;(PTS[d]=PTS[d]||[]).push(ne);savePts(d);renderPoint();{if(myLeft(uid,d).length)setTimeout(()=>myTasksPopup(u,d,true),900)}const li=lateInfo(d,PTS[d][PTS[d].length-1]);return toast('Arrivée pointée à '+hms(tIn)+(li&&li.late!=null?(li.late>0?' — RETARD '+mins(li.late):' — à l\'heure ✔'):' ✔'))}
   let photo=null;
   const repas='emporter'; // repas compté d'office (invisible dans l'appli, sans pause déduite)
@@ -2149,6 +2151,7 @@ async function punch(uid){if(RESTRICT()&&!remoteNoPunch()&&uid!==(CUR_U()||{}).i
   else if(ferm){o.e.ferm=true;o.e.outSrc=ck.src;o.e.clot=ck.ts;if(ck.val)o.e.tkv='att';if(tk.end>ck.ts){o.e.outSrc='taches';o.e.choresEnd=tk.end}const notes=[];if(ck.by)notes.push('fermeture validée sans ticket par '+ck.by);if(tk.by){notes.push('fermé sans faire les tâches');o.e.oubli=tk.left||[]}if(notes.length)o.e.edit=notes.join(' · ')}
   if(mt.left){o.e.oubli=(o.e.oubli||[]).concat(mt.left);o.e.ozone=o.e.ozone||mt.zone;o.e.edit=(o.e.edit?o.e.edit+' · ':'')+'parti sans faire sa tâche de ménage'}
   if(mt.end&&!ck)o.e.out=Math.max(o.e.out,mt.end);
+  {const r=r5(o.e.out);if(r>o.e.in)o.e.out=r}
   suppMark(o.d,o.e);
   savePts(o.d);renderPoint();if(o.e.oubli)setTimeout(()=>toastRed('⚠ '+u.nom+' n\'a pas fait : '+o.e.oubli.join(', ')),2500);
   toast(o.e.fermCuis?'Fermeture cuisine — départ à '+hms(o.e.out)+' — '+dur(countedDur(o.d,o.e))+' comptées ✔':(ferm?(o.e.choresEnd?'Clôture à '+hhmm(ck.ts)+' + tâches finies — fin de service à ':'Clôture — fin de service à '):'Départ pointé à ')+hms(o.e.out)+' — '+dur(countedDur(o.d,o.e))+' comptées ✔')}
