@@ -449,9 +449,10 @@ body.readonly #roBar{display:block!important}
     <div class="row" style="padding:10px 14px;border-bottom:1px solid var(--line)"><b class="grow" id="chTitle">💬 Messages restaurant ↔ responsable</b><span class="meta" id="chMe"></span><button class="btn ghost sm hidden" id="chBg">🔔 Notifications</button></div>
     <div id="chBgWarn" class="hidden" style="background:#fef3c7;border-bottom:1px solid #f59e0b;padding:8px 14px;font-size:14px"></div>
     <div id="chList" style="flex:1;overflow-y:auto;padding:12px 14px;background:#f8fafc"></div>
-    <div class="row" style="padding:10px;border-top:1px solid var(--line);gap:8px;align-items:flex-end">
+    <div id="chCmd" style="display:flex;gap:6px;overflow-x:auto;padding:8px 10px 0;border-top:1px solid var(--line);white-space:nowrap"></div>
+    <div class="row" style="padding:10px;gap:8px;align-items:flex-end">
       <div style="display:flex;flex-direction:column;gap:4px;width:150px"><select id="chFrom"></select><input id="chPwd" type="password" placeholder="🔒 Mot de passe" autocomplete="off"></div>
-      <textarea id="chTxt" rows="2" class="grow" placeholder="Écris ton message ou ta question…" style="resize:none"></textarea>
+      <textarea id="chTxt" rows="2" class="grow" placeholder="Écris ton message, ou tape / pour une commande…" style="resize:none"></textarea>
       <button class="btn ok" id="chSend" style="min-width:100px;font-size:17px">Envoyer ➤</button>
     </div>
   </div>
@@ -1500,13 +1501,28 @@ function chatCheck(){const N=msgAll().filter(m=>m.dev!==DEV&&m.ts>chNotified);
   if(N.length){chNotified=Math.max(...N.map(m=>m.ts));localStorage.setItem('pn_chNotif',chNotified);const m=N[N.length-1];
     if(VIEW!=='chat'){toastRed('💬 '+(m.from||'?')+' : '+m.txt.slice(0,80));if(native()&&Android.notify)try{Android.notify('💬 Message de '+(m.from||'?'),m.txt.slice(0,200))}catch(e){}}}
   if(VIEW==='chat')renderChat();else chBadge()}
-$('#chSend').onclick=async()=>{const t=$('#chTxt').value.trim();if(!t)return;const from=MAIN()?chMyName():$('#chFrom').value;if(!from)return toast('Choisis d\'abord qui écrit');
+/* commandes rapides façon Discord : /planning /equipe /reservations /commande */
+const CH_CMD=[['/planning','📅 Mon planning'],['/equipe','👥 Qui travaille'],['/reservations','📞 Réservations'],['/commande','🛒 À commander']];
+function chCmdText(c){const T=todayS(),U=CFG.users||[],nm=$('#chFrom').value||chMyName(),dl=d=>JOURS[wd(d)].slice(0,3)+' '+frD(d).slice(0,5);
+  c=c.toLowerCase().replace(/^\//,'').trim();
+  if(c==='planning'||c==='semaine'){const arr=[];const u=U.find(x=>x.nom===nm);
+    const wk=(uid,m)=>[0,1,2,3,4,5,6].map(i=>{const d=addD(m,i);return dl(d)+' : '+(planTxt(uid,d)||'repos')}).join('\n');
+    if(u){const m=monday(T);return '📅 Planning de '+u.nom+'\n\nCette semaine\n'+wk(u.id,m)+'\n\nSemaine prochaine\n'+wk(u.id,addD(m,7))}
+    return '⚠ Choisis d\'abord « Qui écrit ? » pour envoyer ton planning'}
+  if(c==='equipe'||c==='qui'){const L=U.map(u=>[u.nom,planTxt(u.id,T)]).filter(x=>x[1]);return '👥 Équipe du '+dl(T)+'\n'+(L.length?L.map(x=>x[0]+' : '+x[1]).join('\n'):'Personne de prévu au planning')}
+  if(c==='reservations'||c==='resa'){const L=resaOf(T).filter(r=>r.etat!=='annule');return '📞 Réservations du '+dl(T)+' ('+L.length+')\n'+(L.length?L.map(r=>(r.heure||'?')+' · '+r.nom+' · '+(r.nb||'?')+' pers.'+(r.tel?' · '+r.tel:'')).join('\n'):'Aucune réservation')}
+  if(c==='commande'||c==='stock'){const Q=ivStock(),L=ivProds().filter(p=>ivHasMin(p)&&(Q[p.id]||0)<+p.min).sort((a,b)=>a.nom.localeCompare(b.nom));return '🛒 À commander ('+L.length+')\n'+(L.length?L.map(p=>'• '+p.nom+' (stock '+(Q[p.id]||0)+', minimum '+p.min+')').join('\n'):'Rien à commander')}
+  return null}
+function chCmdBar(){const b=$('#chCmd');if(!b)return;b.innerHTML=CH_CMD.map(([c,l])=>`<button class="btn ghost sm" data-cc="${c}" style="flex:none">${l}</button>`).join('');
+  b.querySelectorAll('[data-cc]').forEach(x=>x.onclick=()=>{const t=chCmdText(x.dataset.cc);if(t){$('#chTxt').value=t;$('#chTxt').rows=Math.min(8,t.split('\n').length);$('#chTxt').focus()}})}
+chCmdBar();
+$('#chSend').onclick=async()=>{let t=$('#chTxt').value.trim();if(!t)return;if(t.startsWith('/')){const x=chCmdText(t.split(/\s/)[0]);if(x)t=x;else return toast('Commandes : /planning /equipe /reservations /commande')}const from=MAIN()?chMyName():$('#chFrom').value;if(!from)return toast('Choisis d\'abord qui écrit');
   if(!MAIN()){const u=(CFG.users||[]).find(x=>x.nom===from);if(!u)return toast('Compte inconnu');
     if(!u.hash)return toast('Pas de mot de passe pour '+from+' : à créer dans les Réglages');
     if(!await checkPwd(u,$('#chPwd').value)){$('#chPwd').value='';$('#chPwd').focus();return toast('Mot de passe incorrect : message non envoyé')}
     $('#chPwd').value='';localStorage.setItem('pn_chFrom',from)}
   const now=Date.now(),mo=ymd(new Date(now)).slice(0,7);
-  (MSG[mo]=MSG[mo]||[]).push({id:'m'+now.toString(36)+Math.random().toString(36).slice(2,5),ts:now,from,dev:DEV,txt:t,ok:1});put('ms:'+mo,MSG[mo]);$('#chTxt').value='';renderChat();
+  (MSG[mo]=MSG[mo]||[]).push({id:'m'+now.toString(36)+Math.random().toString(36).slice(2,5),ts:now,from,dev:DEV,txt:t,ok:1});put('ms:'+mo,MSG[mo]);$('#chTxt').value='';$('#chTxt').rows=2;renderChat();
   if(!cloudOn())toast('⚠ La sauvegarde en ligne n\'est pas activée : le message ne part pas sur le téléphone')};
 $('#chPwd').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#chSend').click()}};
 $('#chTxt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chSend').click()}};
