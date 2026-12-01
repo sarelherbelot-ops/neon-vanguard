@@ -2176,7 +2176,7 @@ function lateInfo(d,e){const S=planSegs(e.uid,d);if(!S.length)return null;const 
   const im=(e.in-base)/60000;const seg=S.reduce((x,y)=>Math.abs(y[0]-im)<Math.abs(x[0]-im)?y:x);
   const diff=Math.floor(im)-seg[0]; // à la minute près de l'horloge : 16h05 pour 16h00 = 5 min de retard
   const r={late:diff>0?diff:0,avance:diff<0?Math.floor(-diff):0,seg,startTs:base+seg[0]*60000};
-  if(e.out&&!e.ferm&&!e.fermCuis){const om=(e.out-base)/60000;const so=S.reduce((x,y)=>Math.abs(y[1]-om)<Math.abs(x[1]-om)?y:x);r.early=Math.floor(so[1]-om)}
+  if(e.out&&!e.ferm&&!e.fermCuis){const om=(e.out-base)/60000;const so=S.reduce((x,y)=>Math.abs(y[1]-om)<Math.abs(x[1]-om)?y:x);const fm=(CFG.fermMin||'21:00').split(':').map(Number);if(so[1]<fm[0]*60+(fm[1]||0))r.early=Math.floor(so[1]-om)} /* service du soir (fin prévue à partir de l'heure de fermeture) : on finit quand c'est fini, jamais marqué « parti avant » */
   return r}
 /* heures comptées : on commence à l'heure prévue (pas avant), ou à l'heure réelle si retard */
 function countedIn(d,e){const li=lateInfo(d,e);return li&&!e.avOk?Math.max(e.in,li.startTs):e.in}
