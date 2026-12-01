@@ -3007,13 +3007,15 @@ function cgDialog(){const me=CUR_U(),fixed=me&&me.role!=='boss'?me:null,T=todayS
   info(`<h2>🏖 Demande de congé</h2>
     ${fixed?`<p style="font-size:17px"><b>${esc(fixed.nom)}</b></p>`:`<label>Qui es-tu ?<select id="cgU">${staff().map(u=>`<option value="${u.id}">${esc(u.nom)}</option>`).join('')}</select></label>`}
     <label>Type<select id="cgT"><option value="conge">🏖 Congé / vacances</option><option value="indispo">🚫 Jours où je ne peux pas travailler</option></select></label>
-    <div class="row"><label class="grow">Du<input type="date" id="cgA" value="${addD(T,1)}"></label><label class="grow">Au<input type="date" id="cgB" value="${addD(T,1)}"></label></div>
+    <p class="meta" id="cgRule">⚠ Un congé se demande <b>au moins 1 semaine à l'avance</b> (à partir du ${frD(addD(T,7))}).</p>
+    <div class="row"><label class="grow">Du<input type="date" id="cgA" min="${addD(T,7)}" value="${addD(T,7)}"></label><label class="grow">Au<input type="date" id="cgB" min="${addD(T,7)}" value="${addD(T,7)}"></label></div>
     <label>Remarque (facultatif)<input id="cgN" maxlength="200" placeholder="ex. mariage, rendez-vous…"></label>
     <div class="row" style="margin-top:10px"><button class="btn ghost" id="iClose">Fermer</button><span class="grow"></span><button class="btn ok" id="cgOk">Envoyer la demande</button></div>
     <h3 style="margin:14px 0 4px;font-size:15px">Mes demandes</h3><div id="cgList"></div>`,
   ()=>{setTimeout(()=>NORO=false,0);const uid=()=>fixed?fixed.id:$('#cgU').value,show=()=>{$('#cgList').innerHTML=cgMine(uid())};show();if($('#cgU'))$('#cgU').onchange=show;
     $('#cgA').onchange=()=>{if($('#cgB').value<$('#cgA').value)$('#cgB').value=$('#cgA').value};
-    $('#cgOk').onclick=()=>{const a=$('#cgA').value,b=$('#cgB').value;if(!a||!b||b<a)return toast('Dates incorrectes');if(a<T)return toast('La date de début est déjà passée');
+    $('#cgT').onchange=()=>{const c=$('#cgT').value==='conge',mn=c?addD(T,7):T;$('#cgRule').style.display=c?'':'none';$('#cgA').min=$('#cgB').min=mn;if($('#cgA').value<mn)$('#cgA').value=$('#cgB').value=mn};
+    $('#cgOk').onclick=()=>{const a=$('#cgA').value,b=$('#cgB').value;if(!a||!b||b<a)return toast('Dates incorrectes');if(a<T)return toast('La date de début est déjà passée');if($('#cgT').value==='conge'&&a<addD(T,7))return toast('Un congé se demande au moins 1 semaine à l\'avance : à partir du '+frD(addD(T,7)));
       const u=CFG.users.find(x=>x.id===uid());if(!u)return;const mo=a.slice(0,7);
       (CGS[mo]=CGS[mo]||[]).push({id:'cg'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),uid:u.id,nom:u.nom,type:$('#cgT').value,from:a,to:b,note:$('#cgN').value.trim(),ts:Date.now(),st:'att'});cgSave(mo);
       $('#cgN').value='';show();cgBadge();toast('✔ Demande envoyée au responsable')}})}
