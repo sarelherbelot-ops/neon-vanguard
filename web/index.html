@@ -1885,7 +1885,7 @@ function printPlan(m){const p=PLAN[m]||{},T='style="border:1px solid #777;paddin
     return`<tr><td ${T} style="border:1px solid #777;padding:6px 8px;text-align:left;font-weight:700">${esc(u.nom)}</td>${c}<td ${T}><b>${tot?dur(tot):''}</b></td></tr>`}).join('');
   return`<div class="pg"><h1 style="font-size:18px;margin:0 0 4px">Planning — semaine ${isoWeek(m)}</h1><p style="margin:0 0 10px">${esc(CFG.nom)} · du ${frD(m)} au ${frD(addD(m,6))}</p>
     <table style="border-collapse:collapse;width:100%;font-size:12px"><tr><th ${TH}></th>${[1,2,3,4,5,6,7].map(i=>`<th ${TH}>${JOURS[i]}<br>${frD(addD(m,i-1)).slice(0,5)}</th>`).join('')}<th ${TH}>Total</th></tr>${rows}</table>
-    <p style="font-size:9px;color:#666;margin-top:12px">Imprimé le ${frD(todayS())} à ${hhmm(Date.now())}</p></div>`}
+    ${us.some(u=>[1,2,3,4,5,6,7].some(i=>isCode((p[u.id]||{})[i])))?'<p style="font-size:10px;margin-top:8px">M = maladie · F = vacances · E = extra</p>':''}<p style="font-size:9px;color:#666;margin-top:12px">Imprimé le ${frD(todayS())} à ${hhmm(Date.now())}</p></div>`}
 function outPlan(weeks){$('#printArea').innerHTML='<style>@page{size:A4 landscape;margin:8mm}</style>'+weeks.map(printPlan).join('');outDoc('Planning semaine '+isoWeek(weeks[0]),1)}
 /* dossier pour un contrôle : toutes les feuilles d'une période en un seul document */
 async function controlFile(){const t=todayS();const r=await new Promise(res=>info(`<h2>🗂 Dossier pour un contrôle</h2><p class="meta">Toutes les feuilles enregistrées sur la période, dans un seul document à imprimer ou à partager.</p>
@@ -2155,7 +2155,8 @@ const hms=ts=>{const d=new Date(ts);return pad(d.getHours())+'h'+pad(d.getMinute
 const mins=m=>m>=60?Math.floor(m/60)+'h'+pad(m%60):m+' min';
 const fmtM=m=>{m=((m%1440)+1440)%1440;return Math.floor(m/60)+'h'+(m%60?pad(m%60):'')};
 function parseTime(t){const x=t.trim().toLowerCase().replace(/\s/g,'').match(/^(\d{1,2})(?:[h:.](\d{1,2})?)?$/);if(!x)return null;const h=+x[1],m=+(x[2]||0);if(h>24||m>59)return null;return h*60+m}
-function parseShift(str){if(!str||!str.trim())return [];const out=[];
+const PCODE={M:'Maladie',F:'Vacances',E:'Extra'},isCode=v=>/^[A-Za-zÀ-ÿ]{1,3}$/.test((v||'').trim());
+function parseShift(str){if(!str||!str.trim())return [];if(isCode(str))return [];const out=[];
   for(const part of str.split(/[\/,+;]|\bet\b/)){if(!part.trim())continue;const ab=part.split(/[-–à]|\ba\b/).filter(x=>x.trim());if(ab.length!==2)return null;
     const a=parseTime(ab[0]),b=parseTime(ab[1]);if(a==null||b==null)return null;out.push([a,b<=a?b+1440:b])}
   return out}
@@ -2163,7 +2164,7 @@ function planStr(uid,d){const p=PLAN[monday(d)];return p&&p[uid]&&p[uid][wd(d)]|
 function planAuth(uid,d){const p=PLAN[monday(d)];return p&&p[uid]&&p[uid]['a'+wd(d)]||''} /* début plus tôt validé par le responsable, ex '09:50' */
 function planSegs(uid,d){const S=(parseShift(planStr(uid,d))||[]).map(g=>[...g]);const a=planAuth(uid,d);
   if(a&&S.length){const m=a.split(':');const v=+m[0]*60+(+m[1]||0);if(v<S[0][0])S[0][0]=v}return S}
-function planTxt(uid,d){const t=(parseShift(planStr(uid,d))||[]).map(([a,b])=>fmtM(a)+'-'+fmtM(b)).join(' / ');const a=planAuth(uid,d);return t&&a?t+' (⏩ '+a.replace(':','h')+')':t}
+function planTxt(uid,d){const pv=planStr(uid,d);if(isCode(pv))return pv.trim().toUpperCase();const t=(parseShift(planStr(uid,d))||[]).map(([a,b])=>fmtM(a)+'-'+fmtM(b)).join(' / ');const a=planAuth(uid,d);return t&&a?t+' (⏩ '+a.replace(':','h')+')':t}
 function lateInfo(d,e){const S=planSegs(e.uid,d);if(!S.length)return null;const base=parse(d).getTime();
   const im=(e.in-base)/60000;const seg=S.reduce((x,y)=>Math.abs(y[0]-im)<Math.abs(x[0]-im)?y:x);
   const diff=Math.floor(im)-seg[0]; // à la minute près de l'horloge : 16h05 pour 16h00 = 5 min de retard
@@ -2225,17 +2226,17 @@ function cardPlan(u,o){const d=todayS(),S=planSegs(u.id,d);if(!S.length)return '
 function renderPlan(){const m=plWeek,p=PLAN[m]||{},T=todayS();
   $('#plWeekTxt').textContent='semaine '+isoWeek(m)+' (du '+frD(m)+' au '+frD(addD(m,6))+')';
   $('#plEditBtn').textContent=plEdit?'✔ Terminer':'✏️ Modifier le planning';$('#plCopy').classList.toggle('hidden',!plEdit);
-  $('#plHelp').textContent=plEdit?'Format : 9h-15h  ou  9h30-14h30 / 18h30-23h. Case vide = repos.':'Horaires prévus de chacun. Le retard est calculé automatiquement à l\'arrivée.';
+  $('#plHelp').textContent=plEdit?'Format : 9h-15h  ou  9h30-14h30 / 18h30-23h. Case vide = repos. Ou une lettre : M = maladie, F = vacances, E = extra (ou n\'importe quelle autre lettre).':'Horaires prévus de chacun. Le retard est calculé automatiquement à l\'arrivée.';
   let h='<tr><th></th>'+[1,2,3,4,5,6,7].map(i=>`<th>${JOURS[i].slice(0,3)} ${frD(addD(m,i-1)).slice(0,5)}</th>`).join('')+'</tr>';
   const OB={};for(const x of oublis(30))OB[x.e.uid]=(OB[x.e.uid]||0)+1;
   for(const u of staff()){h+=`<tr><td class="n">${esc(u.nom)}${OB[u.id]?` <span title="fermetures sans les tâches (30 jours)" style="background:#dc2626;color:#fff;border-radius:9px;padding:0 6px;font-size:11px">⚠ ${OB[u.id]}</span>`:''}</td>`;
     for(let i=1;i<=7;i++){const d=addD(m,i-1),v=(p[u.id]||{})[i]||'',bad=v&&parseShift(v)===null;
-      h+=`<td class="${d===T?'today':''}">${plEdit?`<input data-u="${u.id}" data-j="${i}" value="${esc(v)}" placeholder="repos" style="${bad?'border-color:var(--red)':''}">`:(v?(bad?`<span class="late">${esc(v)} ?</span>`:planTxt(u.id,d)):'<span class="meta">—</span>')}</td>`}
+      h+=`<td class="${d===T?'today':''}">${plEdit?`<input data-u="${u.id}" data-j="${i}" value="${esc(v)}" placeholder="repos" maxlength="40" style="${bad?'border-color:var(--red)':''}">`:(v?(bad?`<span class="late">${esc(v)} ?</span>`:isCode(v)?`<b title="${esc(PCODE[v.trim().toUpperCase()]||'')}" style="color:${/^m$/i.test(v.trim())?'#dc2626':/^f$/i.test(v.trim())?'#2563eb':/^e$/i.test(v.trim())?'#16a34a':'#7c3aed'}">${esc(v.trim().toUpperCase())}</b>`:planTxt(u.id,d)):'<span class="meta">—</span>')}</td>`}
     h+='</tr>'}
   $('#plTab').innerHTML=h;
   $('#plTab').querySelectorAll('input').forEach(el=>el.onchange=()=>{const v=el.value.trim();
     if(v&&parseShift(v)===null){el.style.borderColor='var(--red)';return toast('Horaire non compris : ex. 9h-15h ou 9h-14h / 18h-23h')}
-    el.style.borderColor='';const P=PLAN[m]=PLAN[m]||{},U=P[el.dataset.u]=P[el.dataset.u]||{};if(v)U[el.dataset.j]=v;else delete U[el.dataset.j];put('pl:'+m,P)});
+    el.style.borderColor='';if(isCode(v)){el.value=v.toUpperCase()}const P=PLAN[m]=PLAN[m]||{},U=P[el.dataset.u]=P[el.dataset.u]||{};const vv=isCode(v)?v.toUpperCase():v;if(vv)U[el.dataset.j]=vv;else delete U[el.dataset.j];put('pl:'+m,P)});
   const H=((WEEKS[m]||{}).papers||[]).map((x,i)=>({x,i})).filter(o=>o.x.cat===HCAT);
   $('#plPapers').innerHTML=H.map(({x,i})=>`<div class="paper" data-i="${i}"><img data-ph="${x.photo}"><div><b>Feuille d'horaires</b><br><span class="meta">${esc(x.by)} · ${frD(ymd(new Date(x.ts)))}</span></div></div>`).join('');
   $('#plPapers').querySelectorAll('img[data-ph]').forEach(async im=>{im.src=await photoGet(im.dataset.ph)||''});
