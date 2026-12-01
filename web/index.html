@@ -2155,11 +2155,18 @@ async function punch(uid){if(RESTRICT()&&!remoteNoPunch()&&uid!==(CUR_U()||{}).i
 /* ---- départ : au moins un service (matin ou soir) avec les températures de tous les frigos relevées ---- */
 function tempDone(d){const F=CFG.frigos||[];if(!F.length)return true;return tslots().some(sl=>F.every(f=>trec(d,f.id,sl)))}
 async function tempBlock(u,d){if(u.libre||tempDone(d))return true;
-  const go=await new Promise(res=>info(`<h2>⛔ Départ bloqué</h2><p style="font-size:17px">Tu ne peux pas pointer ton départ : les <b>températures des frigos</b> n'ont pas été relevées aujourd'hui.</p>
-    <p class="meta">Il faut au moins un service (${tslots().map(esc).join(' ou ')}) avec <b>tous</b> les frigos et congélateurs relevés.</p>
-    <div class="row" style="margin-top:12px"><button class="btn ghost" id="tbNo">Fermer</button><span class="grow"></span><button class="btn ok" id="tbGo">🌡 Relever les températures</button></div>`,
-    ()=>{$('#tbNo').onclick=()=>{closeInfo();res(false)};$('#tbGo').onclick=()=>{closeInfo();res(true)}}));
-  if(go){try{show('jour')}catch(e){}}return false}
+  const F=CFG.frigos||[],SL=tslots(),sl=SL[SL.length-1],M=F.filter(f=>!trec(d,f.id,sl));
+  const ok=await new Promise(res=>info(`<h2>⛔ Départ bloqué</h2><p style="font-size:16px">Aucun service n'a ses températures complètes aujourd'hui. Relève maintenant le service du <b>${esc(sl)}</b> pour pouvoir partir.</p>
+    ${M.map(f=>`<div class="row" style="align-items:center;gap:8px;margin:6px 0"><div class="grow"><b>${esc(f.nom)}</b><div class="meta">${esc(tLim(f))}</div></div><input data-tf="${f.id}" inputmode="decimal" placeholder="${f.max<0?'-18':'3,5'}" style="width:96px;margin:0;text-align:center;font-size:20px"></div>`).join('')}
+    <div id="tbAct" class="hidden" style="margin-top:6px"><p class="late">⚠ Température hors limite : note l'action corrective</p><textarea id="tbA" rows="2" placeholder="ex : porte mal fermée, produits déplacés, responsable prévenu…"></textarea></div>
+    <div class="row" style="margin-top:12px"><button class="btn ghost" id="tbNo">Annuler</button><span class="grow"></span><button class="btn ok" id="tbOk">✔ Valider les températures</button></div>`,
+    ()=>{const rd=()=>M.map(f=>{let t=($('[data-tf="'+f.id+'"]').value||'').replace(',','.').replace(/[−–—]/g,'-').replace(/\s/g,'');let v=parseFloat(t);if(!isNaN(v)&&f.max<0&&v>0&&!t.startsWith('-'))v=-v;return{f,v}});
+      const upd=()=>{const bad=rd().some(x=>!isNaN(x.v)&&!tOk(x.f,x.v));$('#tbAct').classList.toggle('hidden',!bad)};document.querySelectorAll('[data-tf]').forEach(x=>x.oninput=upd);
+      $('#tbNo').onclick=()=>{closeInfo();res(false)};
+      $('#tbOk').onclick=()=>{const R=rd();if(R.some(x=>isNaN(x.v)))return toast('Il faut une température pour chaque frigo');const bad=R.filter(x=>!tOk(x.f,x.v)),act=($('#tbA').value||'').trim();
+        if(bad.length&&!act){$('#tbAct').classList.remove('hidden');return toast('Hors limite : note l\'action corrective')}
+        const o=dayObj(d);o.temps=o.temps||{};for(const x of R)o.temps[tkey(x.f.id,sl)]={v:x.v,emp:u.nom,ts:Date.now(),...(bad.includes(x)&&act?{act}:{})};saveDay(d);closeInfo();res(true)}}));
+  return ok}
 /* ---- fermeture : toutes les tâches de la salle du jour doivent être faites ---- */
 const PENDCK={};
 function choresLeft(d,z){return due(d).filter(t=>tz(t)===(z||'salle')&&!rec(d,t.id))}
