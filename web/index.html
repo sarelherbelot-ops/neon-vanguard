@@ -2102,9 +2102,9 @@ async function punch(uid){if(RESTRICT()&&!remoteNoPunch()&&uid!==(CUR_U()||{}).i
   if(!o){const d=todayS(),tIn=Date.now();let pIn=null;
     const ne={id:'p'+tIn.toString(36),uid,nom:u.nom,in:tIn};if(pIn)ne.photoIn=pIn;(PTS[d]=PTS[d]||[]).push(ne);savePts(d);renderPoint();{if(myLeft(uid,d).length)setTimeout(()=>myTasksPopup(u,d,true),900)}const li=lateInfo(d,PTS[d][PTS[d].length-1]);return toast('Arrivée pointée à '+hms(tIn)+(li&&li.late!=null?(li.late>0?' — RETARD '+mins(li.late):' — à l\'heure ✔'):' ✔'))}
   let photo=null;
-  const repas=await new Promise(res=>info(`<h2>🍽 Repas</h2><p style="font-size:18px">${esc(u.nom)}, as-tu <b>mangé</b> pendant ce service ?</p>
-      <div class="row" style="margin-top:14px"><button class="btn ghost" id="rpX">Annuler</button><span class="grow"></span><button class="btn sec" id="rpNo" style="min-width:110px">Non</button><button class="btn ok" id="rpYes" style="min-width:150px">🍽 Oui, sur place</button><button class="btn ok" id="rpEmp" style="min-width:150px">🥡 Oui, à emporter</button></div>`,
-    ()=>{$('#rpYes').onclick=()=>{closeInfo();res('place')};$('#rpEmp').onclick=()=>{closeInfo();res('emporter')};$('#rpNo').onclick=()=>{closeInfo();res(false)};$('#rpX').onclick=()=>{closeInfo();res(null)}}));
+  const repas=await new Promise(res=>info(`<h2>🍽 Repas</h2><p style="font-size:18px">${esc(u.nom)}, as-tu <b>mangé</b> pendant ce service ?</p><p class="meta">Réponse obligatoire : le repas est compté dans tes heures et sur la fiche du responsable.</p>
+      <div class="row" style="margin-top:14px"><span class="grow"></span><button class="btn sec" id="rpNo" style="min-width:150px">❌ Non, pas mangé</button><button class="btn ok" id="rpYes" style="min-width:150px">🍽 Oui, sur place</button><button class="btn ok" id="rpEmp" style="min-width:150px">🥡 Oui, à emporter</button></div>`,
+    ()=>{$('#rpYes').onclick=()=>{closeInfo();res('place')};$('#rpEmp').onclick=()=>{closeInfo();res('emporter')};$('#rpNo').onclick=()=>{closeInfo();res(false)};}));
   if(repas===null)return toast('Départ non pointé');
   const mt=await myTasksBlock(u,o.d);if(!mt)return toast('Départ non pointé : tâche de ménage à faire');
   let ferm=false;
@@ -2213,7 +2213,7 @@ setInterval(()=>{try{autoFin()}catch(e){}},60000);setTimeout(()=>{try{autoFin()}
 let ptNotified=+localStorage.getItem('pn_ptNotif')||0;
 function ptCheck(){if(!MAIN())return;if(!ptNotified){ptNotified=Date.now();localStorage.setItem('pn_ptNotif',ptNotified);return}const N=[];
   for(let i=0;i<3;i++){const d=addD(todayS(),-i);for(const e of PTS[d]||[]){if(e.in>ptNotified)N.push({ts:e.in,t:'🟢 '+e.nom+' est arrivé à '+hhmm(e.in),b:'Prévu : '+(planTxt(e.uid,d)||'pas prévu')});
-    if(e.out&&e.out>ptNotified)N.push({ts:e.out,t:(e.autoFin?'⚠ '+e.nom+' a oublié de pointer son départ':'🔴 '+e.nom+' est parti à '+hhmm(e.out)),b:e.autoFin?'Départ mis à '+hhmm(e.out)+' (fin du planning)':(e.supp&&e.supp.st==='att'?'⏳ +'+mins(e.supp.min)+' après la fin prévue ('+hhmm(e.supp.fin)+') : à valider':'Prévu : '+(planTxt(e.uid,d)||'pas prévu'))})}}
+    if(e.out&&e.out>ptNotified)N.push({ts:e.out,t:(e.autoFin?'⚠ '+e.nom+' a oublié de pointer son départ':'🔴 '+e.nom+' est parti à '+hhmm(e.out)),b:'🍽 '+(e.repas===undefined?'REPAS NON DÉCLARÉ':e.repas?'a mangé '+rpTxt(e):'n\'a PAS mangé')+' · '+(e.autoFin?'Départ mis à '+hhmm(e.out)+' (fin du planning)':(e.supp&&e.supp.st==='att'?'⏳ +'+mins(e.supp.min)+' après la fin prévue ('+hhmm(e.supp.fin)+') : à valider':'Prévu : '+(planTxt(e.uid,d)||'pas prévu')))})}}
   if(!N.length)return;N.sort((a,b)=>a.ts-b.ts);ptNotified=Math.max(...N.map(x=>x.ts));localStorage.setItem('pn_ptNotif',ptNotified);
   for(const x of N.slice(-5)){toast(x.t);if(native()&&Android.notify)try{Android.notify(x.t,x.b)}catch(e){}}}
 function countedDur(d,e){return e.out?Math.max(0,countedOut(d,e)-countedIn(d,e)-pauseFor(d,e)):0}
