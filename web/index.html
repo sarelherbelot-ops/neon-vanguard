@@ -469,6 +469,7 @@ body.readonly #roBar{display:block!important}
     <div class="card"><h2>🔀 Onglets du menu</h2><p class="meta">Change l'ordre des onglets en haut de l'écran avec ▲ ▼, et décoche ceux que tu ne veux pas voir. C'est enregistré tout de suite, sur tous les appareils.</p><div id="navEd"></div><div class="row" style="margin-top:8px"><button class="btn ghost sm" id="navReset">↺ Ordre d'origine</button></div></div>
     <div class="card"><h2>🌐 Accès à distance (iPhone, autre appareil)</h2><p class="meta">Donne à un employé son propre accès en ligne : il voit et remplit tout depuis son téléphone, avec son mot de passe, sans accès aux Réglages.</p><div id="webAcc"></div></div>
     <div class="card"><h2>🔤 Codes du planning (lettres)</h2><p class="meta">Définis ici tes lettres : dans le planning, tape la lettre dans une case. Sans horaires = jour sans travail (maladie, vacances…). Avec horaires = la lettre remplace l'horaire (ex. A = 9h-15h).</p><div id="codesCfg"></div></div>
+    <div class="card"><h2>⏱ Arrondir les pointages déjà faits</h2><p class="meta">Arrondit toutes les heures d'arrivée et de départ déjà enregistrées à 5 minutes (…:45, :50, :55, :00), pour que les calculs soient simples. Les nouveaux pointages sont déjà arrondis tout seuls. Tu peux revenir en arrière avec « Annuler l'arrondi ».</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ok" id="rdDo">⏱ Arrondir les anciens pointages</button><button class="btn ghost" id="rdUndo">↩ Annuler l'arrondi</button></div></div>
     <div class="card"><h2>🚫 Jours sans congé</h2><p class="meta">Choisis les jours où personne ne peut demander de congé (événement, forte affluence…). Les demandes de congé sur ces dates sont refusées automatiquement. Les « jours où je ne peux pas travailler » restent possibles.</p><div id="cgBlkCfg"></div></div>
     <div class="card"><h2>📧 Récapitulatif de la semaine par e-mail</h2><p class="meta">Le récapitulatif d'une semaine (heures, repas, retards, hygiène, réservations, hôtel, ménages) en PDF : choisis la semaine et appuie sur « Envoyer » quand tu veux. L'appli ne le demande jamais d'elle-même.</p>
       <div class="row"><label class="grow">Adresse e-mail<input type="email" id="rcMail" placeholder="ton.adresse@exemple.fr" autocomplete="off"></label><button class="btn sec" id="rcSave" style="align-self:flex-end">Enregistrer</button></div>
@@ -3080,6 +3081,13 @@ $('#plLeave').onclick=cgDialog;$('#plLeaveAdm').onclick=cgAdmin;
 /* le téléphone du responsable est prévenu des nouvelles demandes */
 setInterval(()=>{try{if(!MAIN())return;const seen=+localStorage.getItem('pn_cgSeen')||0;const N=cgAll().filter(r=>r.st==='att'&&r.ts>seen).sort((a,b)=>a.ts-b.ts);if(!N.length)return;
   localStorage.setItem('pn_cgSeen',String(N[N.length-1].ts));for(const r of N.slice(-3)){const t='🏖 Demande de '+r.nom,b=cgTxt(r)+(r.type==='indispo'?' · ne peut pas travailler':'');toast(t+' : '+b);if(native()&&Android.notify)try{Android.notify(t,b)}catch(e){}}cgBadge()}catch(e){}},30000);
+function rdRun(undo){let n=0;for(const d of Object.keys(PTS)){let ch=0;for(const e of PTS[d]||[]){
+    if(undo){if(e.rd){e.in=e.rd.i;if(e.rd.o!=null)e.out=e.rd.o;delete e.rd;ch=1;n++}continue}
+    if(e.rd)continue;const i=r5(e.in);let o=e.out;if(o){const q=r5(o);if(q>i)o=q}
+    if(i!==e.in||o!==e.out){e.rd={i:e.in,o:e.out||null};e.in=i;if(e.out)e.out=o;ch=1;n++}}
+    if(ch)savePts(d)}return n}
+$('#rdDo').onclick=async()=>{if(!await askAuth('Arrondir les pointages',['admin']))return;if(!confirm('Arrondir TOUS les pointages déjà enregistrés à 5 minutes ?\n\nTu pourras annuler avec « Annuler l\'arrondi ».'))return;const n=rdRun(false);renderPoint();toast(n?'✔ '+n+' pointage(s) arrondi(s)':'Rien à arrondir : tout est déjà rond')};
+$('#rdUndo').onclick=async()=>{if(!await askAuth('Annuler l\'arrondi',['admin']))return;if(!confirm('Remettre les heures exactes de tous les pointages arrondis ?'))return;const n=rdRun(true);renderPoint();toast(n?'↩ '+n+' pointage(s) remis à l\'heure exacte':'Aucun arrondi à annuler')};
 const cgBlocks=()=>(CFG.cgBlock||[]).filter(x=>x&&x.a);
 function cgBlocked(a,b){return cgBlocks().find(x=>a<=(x.b||x.a)&&b>=x.a)}
 function renderCgBlk(){const el=$('#cgBlkCfg');if(!el)return;const L=cgBlocks().sort((x,y)=>x.a.localeCompare(y.a)),T=todayS();
