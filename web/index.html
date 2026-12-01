@@ -468,7 +468,7 @@ body.readonly #roBar{display:block!important}
     <div class="card"><div class="row"><div class="grow"><h2 style="margin:0">📦 Appareil stock seulement</h2><div class="meta">Pour un terminal scanner (lecteur de codes-barres intégré) : cet appareil ne montre que le Stock, sans pointage ni rien d'autre. <span id="soTxt"></span></div></div><button class="btn sec" id="soOn">Activer sur cet appareil</button></div></div>
     <div class="card"><h2>🔀 Onglets du menu</h2><p class="meta">Change l'ordre des onglets en haut de l'écran avec ▲ ▼, et décoche ceux que tu ne veux pas voir. C'est enregistré tout de suite, sur tous les appareils.</p><div id="navEd"></div><div class="row" style="margin-top:8px"><button class="btn ghost sm" id="navReset">↺ Ordre d'origine</button></div></div>
     <div class="card"><h2>🌐 Accès à distance (iPhone, autre appareil)</h2><p class="meta">Donne à un employé son propre accès en ligne : il voit et remplit tout depuis son téléphone, avec son mot de passe, sans accès aux Réglages.</p><div id="webAcc"></div></div>
-    <div class="card"><h2>🔤 Codes du planning (lettres)</h2><p class="meta">Définis ici tes lettres : dans le planning, tape la lettre dans une case. Sans horaires = jour sans travail (maladie, vacances…). Avec horaires = la lettre remplace l'horaire (ex. A = 9h-15h).</p><div id="codesCfg"></div></div>
+    <div class="card"><h2>🔤 Codes du planning (lettres)</h2><p class="meta">Définis ici tes lettres : dans le planning, tape la lettre dans une case. Sans horaires = jour sans travail (maladie, vacances…). Avec horaires = la lettre remplace l'horaire (ex. A = 9h-15h).</p><div id="codesCfg"></div><div class="row" style="gap:8px;align-items:center;margin-top:10px;border-top:1px solid var(--line);padding-top:10px"><span class="grow">Fermeture : si tu écris <b>16h-F</b> dans le planning, la fin prévue est à</span><input type="time" id="fermFin" style="width:auto;margin:0"></div></div>
     <div class="card"><h2>⏱ Arrondir les pointages déjà faits</h2><p class="meta">Arrondit toutes les heures d'arrivée et de départ déjà enregistrées à 5 minutes (…:45, :50, :55, :00), pour que les calculs soient simples. Les nouveaux pointages sont déjà arrondis tout seuls. Tu peux revenir en arrière avec « Annuler l'arrondi ».</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ok" id="rdDo">⏱ Arrondir les anciens pointages</button><button class="btn ghost" id="rdUndo">↩ Annuler l'arrondi</button></div></div>
     <div class="card"><h2>🚫 Jours sans congé</h2><p class="meta">Choisis les jours où personne ne peut demander de congé (événement, forte affluence…). Les demandes de congé sur ces dates sont refusées automatiquement. Les « jours où je ne peux pas travailler » restent possibles.</p><div id="cgBlkCfg"></div></div>
     <div class="card"><h2>📧 Récapitulatif de la semaine par e-mail</h2><p class="meta">Le récapitulatif d'une semaine (heures, repas, retards, hygiène, réservations, hôtel, ménages) en PDF : choisis la semaine et appuie sur « Envoyer » quand tu veux. L'appli ne le demande jamais d'elle-même.</p>
@@ -2204,18 +2204,20 @@ const hms=ts=>{const d=new Date(ts);return pad(d.getHours())+'h'+pad(d.getMinute
 const mins=m=>m>=60?Math.floor(m/60)+'h'+pad(m%60):m+' min';
 const fmtM=m=>{m=((m%1440)+1440)%1440;return Math.floor(m/60)+'h'+(m%60?pad(m%60):'')};
 function parseTime(t){const x=t.trim().toLowerCase().replace(/\s/g,'').match(/^(\d{1,2})(?:[h:.](\d{1,2})?)?$/);if(!x)return null;const h=+x[1],m=+(x[2]||0);if(h>24||m>59)return null;return h*60+m}
-const PCODE_DEF=[{c:'M',n:'Maladie',h:''},{c:'F',n:'Vacances',h:''},{c:'E',n:'Extra',h:''},{c:'X',n:'Indisponible',h:''},{c:'A',n:'Sur appel',h:''}],isCode=v=>/^[A-Za-zÀ-ÿ]{1,3}$/.test((v||'').trim());
+const PCODE_DEF=[{c:'M',n:'Maladie',h:''},{c:'V',n:'Vacances',h:''},{c:'E',n:'Extra',h:''},{c:'X',n:'Indisponible',h:''},{c:'A',n:'Sur appel',h:''}],isCode=v=>/^[A-Za-zÀ-ÿ]{1,3}$/.test((v||'').trim());
 const codesList=()=>Array.isArray(CFG.codes)?CFG.codes:PCODE_DEF,codeDef=v=>codesList().find(x=>x.c===(v||'').trim().toUpperCase());
 function parseShift(str){if(str&&isCode(str)){const d=codeDef(str);return d&&d.h?(parseShiftRaw(d.h)||[]):[]}return parseShiftRaw(str)}
+/* « 16h-F » : F = fermeture, la fin prévue est l'heure réglée dans Réglages → Codes du planning (23h par défaut) */
+function fermFinMin(){const m=String(CFG.fermFin||'23:00').split(':').map(Number);return(m[0]||0)*60+(m[1]||0)}
 function parseShiftRaw(str){if(!str||!str.trim())return [];const out=[];
   for(const part of str.split(/[\/,+;]|\bet\b/)){if(!part.trim())continue;const ab=part.split(/[-–à]|\ba\b/).filter(x=>x.trim());if(ab.length!==2)return null;
-    const a=parseTime(ab[0]),b=parseTime(ab[1]);if(a==null||b==null)return null;out.push([a,b<=a?b+1440:b])}
+    const a=parseTime(ab[0]),b=/^\s*f(erm\w*)?\s*$/i.test(ab[1])?fermFinMin():parseTime(ab[1]);if(a==null||b==null)return null;out.push([a,b<=a?b+1440:b])}
   return out}
 function planStr(uid,d){const p=PLAN[monday(d)];return p&&p[uid]&&p[uid][wd(d)]||''}
 function planAuth(uid,d){const p=PLAN[monday(d)];return p&&p[uid]&&p[uid]['a'+wd(d)]||''} /* début plus tôt validé par le responsable, ex '09:50' */
 function planSegs(uid,d){const S=(parseShift(planStr(uid,d))||[]).map(g=>[...g]);const a=planAuth(uid,d);
   if(a&&S.length){const m=a.split(':');const v=+m[0]*60+(+m[1]||0);if(v<S[0][0])S[0][0]=v}return S}
-function planTxt(uid,d){const pv=planStr(uid,d);if(isCode(pv)){const d=codeDef(pv),hh=d&&d.h?(parseShiftRaw(d.h)||[]).map(([a,b])=>fmtM(a)+'-'+fmtM(b)).join(' / '):'';return pv.trim().toUpperCase()+(hh?' ('+hh+')':'')}const t=(parseShift(planStr(uid,d))||[]).map(([a,b])=>fmtM(a)+'-'+fmtM(b)).join(' / ');const a=planAuth(uid,d);return t&&a?t+' (⏩ '+a.replace(':','h')+')':t}
+function planTxt(uid,d){const pv=planStr(uid,d);if(isCode(pv)){const d=codeDef(pv),hh=d&&d.h?(parseShiftRaw(d.h)||[]).map(([a,b])=>fmtM(a)+'-'+fmtM(b)).join(' / '):'';return pv.trim().toUpperCase()+(hh?' ('+hh+')':'')}let t=(parseShift(planStr(uid,d))||[]).map(([a,b])=>fmtM(a)+'-'+fmtM(b)).join(' / ');if(t&&/[-–]\s*f\w*\s*$/i.test(planStr(uid,d)))t=t.replace(/-[^-\/]*$/,'-F');const a=planAuth(uid,d);return t&&a?t+' (⏩ '+a.replace(':','h')+')':t}
 function lateInfo(d,e){const S=planSegs(e.uid,d);if(!S.length)return null;const base=parse(d).getTime();
   const im=(e.in-base)/60000;const seg=S.reduce((x,y)=>Math.abs(y[0]-im)<Math.abs(x[0]-im)?y:x);
   const diff=Math.floor(im)-seg[0]; // à la minute près de l'horloge : 16h05 pour 16h00 = 5 min de retard
@@ -2274,12 +2276,17 @@ function cardPlan(u,o){const d=todayS(),S=planSegs(u.id,d);if(!S.length)return '
   const todayIn=(PTS[d]||[]).some(e=>e.uid===u.id);
   if(!o&&!todayIn){const now=new Date(),nm=now.getHours()*60+now.getMinutes(),st=S[0][0];if(nm>st)h+=`<br><span class="late">⚠ En retard de ${mins(nm-st)}</span>`}
   return h}
-const codeColor=c=>c==='M'?'#dc2626':c==='F'?'#2563eb':c==='E'?'#16a34a':'#7c3aed';
+const codeColor=c=>c==='M'?'#dc2626':c==='V'?'#2563eb':c==='E'?'#16a34a':'#7c3aed';
 function planLegend(weeks){const U=new Set();for(const m of weeks){const p=PLAN[m]||{};for(const u of staff())for(let i=1;i<=7;i++){const v=(p[u.id]||{})[i];if(v&&isCode(v))U.add(v.trim().toUpperCase())}}
   return[...U].sort().map(c=>{const d=codeDef(c);return{c,n:d?d.n:'?',h:d&&d.h||''}})}
 function renderLegend(){const el=$('#plLegend');if(!el)return;const L=planLegend([plWeek]);el.classList.toggle('hidden',!L.length);
   el.innerHTML=L.map(x=>`<span style="border:1px solid ${codeColor(x.c)};color:${codeColor(x.c)};border-radius:14px;padding:2px 10px;font-weight:700;font-size:14px">${esc(x.c)} = ${esc(x.n||'?')}${x.h?' ('+esc(x.h)+')':''}</span>`).join('')}
-function renderPlan(){cgBadge();renderLegend();const m=plWeek,p=PLAN[m]||{},T=todayS();
+/* la lettre des vacances passe de F à V (F = fermeture dans « 16h-F ») : une seule fois */
+function migVac(){if(CFG.vacV||RESTRICT())return;
+  if(Array.isArray(CFG.codes)){const f=CFG.codes.find(x=>x.c==='F'&&/vacance/i.test(x.n||''));if(f&&!CFG.codes.some(x=>x.c==='V'))f.c='V'}
+  for(const m of Object.keys(PLAN)){let ch=0;for(const u in PLAN[m]||{})for(const k in PLAN[m][u]){if(/^[1-7]$/.test(k)&&String(PLAN[m][u][k]).trim().toUpperCase()==='F'){PLAN[m][u][k]='V';ch=1}}if(ch)put('pl:'+m,PLAN[m])}
+  CFG.vacV=1;put('cfg',CFG)}
+function renderPlan(){try{migVac()}catch(e){}cgBadge();renderLegend();const m=plWeek,p=PLAN[m]||{},T=todayS();
   $('#plWeekTxt').textContent='semaine '+isoWeek(m)+' (du '+frD(m)+' au '+frD(addD(m,6))+')';
   $('#plEditBtn').textContent=plEdit?'✔ Terminer':'✏️ Modifier le planning';$('#plCopy').classList.toggle('hidden',!plEdit);
   $('#plHelp').textContent=plEdit?'Format : 9h-15h  ou  9h30-14h30 / 18h30-23h. Case vide = repos. Ou un code (lettres définies dans Réglages) : '+codesList().map(x=>x.c+' = '+x.n).join(', ')+'.':'Horaires prévus de chacun. Le retard est calculé automatiquement à l\'arrivée.';
@@ -3076,7 +3083,7 @@ async function cgAdmin(){if(!await askAuth('Demandes de congé',['chef']))return
     $('#cgAdm').innerHTML=(P.length?P.map(r=>row(r,1)).join(''):'<p class="meta">Aucune demande en attente.</p>')+(H.length?'<h3 style="margin:12px 0 2px;font-size:15px">Déjà traitées</h3>'+H.map(r=>row(r,0)).join(''):'');
     const find=id=>{for(const mo in CGS){const r=(CGS[mo]||[]).find(x=>x.id===id);if(r)return[mo,r]}return[]};
     document.querySelectorAll('[data-cgo]').forEach(b=>b.onclick=()=>{const[mo,r]=find(b.dataset.cgo);if(!r)return;r.st='ok';cgSave(mo);
-      const code=r.type==='conge'?'F':'X';if(Array.isArray(CFG.codes)&&!CFG.codes.some(x=>x.c===code)){CFG.codes.push({c:code,n:code==='F'?'Vacances':'Indisponible',h:''});put('cfg',CFG)}
+      const code=r.type==='conge'?'V':'X';if(Array.isArray(CFG.codes)&&!CFG.codes.some(x=>x.c===code)){CFG.codes.push({c:code,n:code==='V'?'Vacances':'Indisponible',h:''});put('cfg',CFG)}
       let skip=0;const W={};for(const d of cgDays(r.from,r.to)){const m=monday(d),cur=((PLAN[m]||{})[r.uid]||{})[wd(d)];if(cur&&!isCode(cur)){skip++;continue}const P=PLAN[m]=PLAN[m]||{},U=P[r.uid]=P[r.uid]||{};U[wd(d)]=code;W[m]=1}
       for(const m in W)put('pl:'+m,PLAN[m]);renderPlan();cgBadge();draw();toast('✔ Accepté'+(skip?' — '+skip+' jour(s) déjà planifié(s) non modifié(s) : à changer dans le planning':' — planning mis à jour ('+code+')'))});
     document.querySelectorAll('[data-cgn]').forEach(b=>b.onclick=()=>{const[mo,r]=find(b.dataset.cgn);if(!r)return;r.st='non';cgSave(mo);cgBadge();draw();toast('Demande refusée')});
@@ -3101,7 +3108,7 @@ function renderCgBlk(){const el=$('#cgBlkCfg');if(!el)return;const L=cgBlocks().
   $('#cbA').onchange=()=>{if($('#cbB').value<$('#cbA').value)$('#cbB').value=$('#cbA').value};
   $('#cbAdd').onclick=()=>{const a=$('#cbA').value,b=$('#cbB').value;if(!a||!b||b<a)return toast('Dates incorrectes');CFG.cgBlock=cgBlocks().concat([{a,b,n:$('#cbN').value.trim()}]);put('cfg',CFG);renderCgBlk();toast('✔ Jours bloqués')};
   el.querySelectorAll('[data-cbd]').forEach(x=>x.onclick=()=>{const it=L[+x.dataset.cbd];CFG.cgBlock=cgBlocks().filter(y=>!(y.a===it.a&&y.b===it.b&&(y.n||'')===(it.n||'')));put('cfg',CFG);renderCgBlk()})}
-function renderCodes(){const el=$('#codesCfg');if(!el)return;const L=codesList();
+function renderCodes(){const el=$('#codesCfg');if(!el)return;{const ff=$('#fermFin');if(ff){ff.value=CFG.fermFin||'23:00';ff.onchange=()=>{if(!ff.value)return;CFG.fermFin=ff.value;put('cfg',CFG);renderPlan&&renderPlan();toast('✔ Fermeture : fin prévue à '+ff.value.replace(':','h'))}}}const L=codesList();
   el.innerHTML=L.map((x,i)=>`<div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:wrap"><input data-cf="c" data-i="${i}" value="${esc(x.c)}" maxlength="3" placeholder="Lettre" style="width:64px;text-transform:uppercase;font-weight:700"><input data-cf="n" data-i="${i}" value="${esc(x.n)}" placeholder="Nom (ex. Maladie)" class="grow" style="min-width:110px"><input data-cf="h" data-i="${i}" value="${esc(x.h||'')}" placeholder="Horaires (vide = repos)" style="width:150px"><button class="btn danger sm" data-cfd="${i}">✕</button></div>`).join('')+'<button class="btn sec sm" id="cfAdd">+ Ajouter une lettre</button>';
   const save=()=>{CFG.codes=L;put('cfg',CFG)};
   el.querySelectorAll('input').forEach(inp=>inp.onchange=()=>{const i=+inp.dataset.i,k=inp.dataset.cf;let v=inp.value.trim();
