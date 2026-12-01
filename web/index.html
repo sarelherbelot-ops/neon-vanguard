@@ -317,6 +317,8 @@ body.readonly #roBar{display:block!important}
       <button class="adm-only btn ghost sm hidden" id="plCopy">Copier la semaine précédente</button>
       <span class="grow"></span>
       <button class="adm-only btn sec sm" id="plImport">📥 Importer</button>
+      <button class="btn sec sm" id="plLeave">🏖 Demander un congé</button>
+      <button class="btn sec sm" id="plLeaveAdm">📋 Demandes <span id="plLeaveN"></span></button>
       <button class="btn sec sm" id="plPrint">🖨 Imprimer / partager</button>
       <button class="btn sec sm adm-only" id="plHours">⏱ Heures par personne</button>
 
@@ -463,6 +465,7 @@ body.readonly #roBar{display:block!important}
     <div class="card"><div class="row"><div class="grow"><h2 style="margin:0">📦 Appareil stock seulement</h2><div class="meta">Pour un terminal scanner (lecteur de codes-barres intégré) : cet appareil ne montre que le Stock, sans pointage ni rien d'autre. <span id="soTxt"></span></div></div><button class="btn sec" id="soOn">Activer sur cet appareil</button></div></div>
     <div class="card"><h2>🔀 Onglets du menu</h2><p class="meta">Change l'ordre des onglets en haut de l'écran avec ▲ ▼, et décoche ceux que tu ne veux pas voir. C'est enregistré tout de suite, sur tous les appareils.</p><div id="navEd"></div><div class="row" style="margin-top:8px"><button class="btn ghost sm" id="navReset">↺ Ordre d'origine</button></div></div>
     <div class="card"><h2>🌐 Accès à distance (iPhone, autre appareil)</h2><p class="meta">Donne à un employé son propre accès en ligne : il voit et remplit tout depuis son téléphone, avec son mot de passe, sans accès aux Réglages.</p><div id="webAcc"></div></div>
+    <div class="card"><h2>🔤 Codes du planning (lettres)</h2><p class="meta">Définis ici tes lettres : dans le planning, tape la lettre dans une case. Sans horaires = jour sans travail (maladie, vacances…). Avec horaires = la lettre remplace l'horaire (ex. A = 9h-15h).</p><div id="codesCfg"></div></div>
     <div class="card"><h2>📧 Récapitulatif de la semaine par e-mail</h2><p class="meta">Le récapitulatif d'une semaine (heures, repas, retards, hygiène, réservations, hôtel, ménages) en PDF : choisis la semaine et appuie sur « Envoyer » quand tu veux. L'appli ne le demande jamais d'elle-même.</p>
       <div class="row"><label class="grow">Adresse e-mail<input type="email" id="rcMail" placeholder="ton.adresse@exemple.fr" autocomplete="off"></label><button class="btn sec" id="rcSave" style="align-self:flex-end">Enregistrer</button></div>
       <div class="row" style="margin-top:8px"><label class="grow">Semaine<input type="date" id="rcWeek"></label><button class="btn sec" id="rcSee" style="align-self:flex-end">👁 Voir / imprimer</button><button class="btn ok" id="rcNow" style="align-self:flex-end">📧 Envoyer</button></div></div>
@@ -725,7 +728,7 @@ const dayObj=s=>DAYS[s]||(DAYS[s]={tasks:{}});
 function isClosed(s){const o=DAYS[s];if(o&&o.closed!==undefined)return o.closed;return !CFG.open.includes(wd(s))}
 function due(s){if(isClosed(s))return [];const w=wd(s);return CFG.tasks.filter(t=>t.type==='Q'||t.jour===w)}
 const ZONES={salle:'🍽 Nettoyage salle',cuisine:'👨‍🍳 Nettoyage cuisine',temp:'🌡 Températures',recep:'📦 Réception'};
-let RCP={},RSV={},HTL={},MEN={},CMD={},MSG={},FAC={},PJM={},TKR={},IVS={},AVS={},TPS={};/* IVS['p']=produits, IVS['2026-11']=mouvements de stock */ // TKR['2026-11'] = tickets de clôture refusés
+let RCP={},RSV={},HTL={},MEN={},CMD={},MSG={},FAC={},PJM={},TKR={},IVS={},AVS={},TPS={},CGS={};/* IVS['p']=produits, IVS['2026-11']=mouvements de stock */ // TKR['2026-11'] = tickets de clôture refusés
  // PJM['2026-11-23'] = photo du menu de la semaine (data URL)
  // FAC['2026'] = factures restaurant [{id,no,date,nom,nb,des,montant,pay,sig,ts,by}]
  // MSG['2026-11'] = [{id,ts,from,dev,txt}]
@@ -1096,7 +1099,8 @@ function printRecep(list){const months=[...new Set(list.map(m=>m.slice(0,7)))];
   outDoc('Réception marchandises',1)}
 
 /* ===================== INFO MODALE ===================== */
-function info(html,after){$('#mInfoBody').innerHTML=html;$('#mInfo').classList.remove('hidden');const c=$('#iClose');if(c)c.onclick=closeInfo;after&&after();if((typeof RO==='function'&&RO())||VIEWONLY)roModal()}
+function info(html,after){$('#mInfoBody').innerHTML=html;$('#mInfo').classList.remove('hidden');const c=$('#iClose');if(c)c.onclick=closeInfo;after&&after();if(!NORO&&((typeof RO==='function'&&RO())||VIEWONLY))roModal()}
+let NORO=false;
 function closeInfo(){$('#mInfo').classList.add('hidden')}
 $('#mInfo').onclick=e=>{if(e.target.id==='mInfo')closeInfo()};
 function RESTRICT(){let a=null;try{a=ACC()}catch(e){}if(!a||!a.user)return false;const u=(CFG.users||[]).find(x=>x.nom.trim().toLowerCase()===a.user);return!(u&&u.role==='admin')}
@@ -1881,11 +1885,11 @@ function outDoc(title,land){if(OUTQ){OUTQ.push([title,land]);return}
 /* planning de la semaine */
 function printPlan(m){const p=PLAN[m]||{},T='style="border:1px solid #777;padding:6px 5px;text-align:center"',TH='style="border:1px solid #777;padding:6px 5px;background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact"';
   const us=staff().filter(u=>Object.keys(p[u.id]||{}).length||!u.hide);
-  const rows=us.map(u=>{let tot=0;const c=[1,2,3,4,5,6,7].map(i=>{const v=(p[u.id]||{})[i]||'';const sh=v?parseShift(v):null;if(sh)for(const x of sh)tot+=x[1]-x[0];return`<td ${T}>${esc(v)||'<span style="color:#aaa">repos</span>'}</td>`}).join('');
+  const rows=us.map(u=>{let tot=0;const c=[1,2,3,4,5,6,7].map(i=>{const v=(p[u.id]||{})[i]||'';const sh=v?parseShift(v):null;if(sh)for(const x of sh)tot+=x[1]-x[0];return`<td ${T}>${(isCode(v)?esc(planTxt(u&&u.id,addD(m,i-1))):esc(v))||'<span style="color:#aaa">repos</span>'}</td>`}).join('');
     return`<tr><td ${T} style="border:1px solid #777;padding:6px 8px;text-align:left;font-weight:700">${esc(u.nom)}</td>${c}<td ${T}><b>${tot?dur(tot):''}</b></td></tr>`}).join('');
   return`<div class="pg"><h1 style="font-size:18px;margin:0 0 4px">Planning — semaine ${isoWeek(m)}</h1><p style="margin:0 0 10px">${esc(CFG.nom)} · du ${frD(m)} au ${frD(addD(m,6))}</p>
     <table style="border-collapse:collapse;width:100%;font-size:12px"><tr><th ${TH}></th>${[1,2,3,4,5,6,7].map(i=>`<th ${TH}>${JOURS[i]}<br>${frD(addD(m,i-1)).slice(0,5)}</th>`).join('')}<th ${TH}>Total</th></tr>${rows}</table>
-    ${us.some(u=>[1,2,3,4,5,6,7].some(i=>isCode((p[u.id]||{})[i])))?'<p style="font-size:10px;margin-top:8px">M = maladie · F = vacances · E = extra</p>':''}<p style="font-size:9px;color:#666;margin-top:12px">Imprimé le ${frD(todayS())} à ${hhmm(Date.now())}</p></div>`}
+    ${us.some(u=>[1,2,3,4,5,6,7].some(i=>isCode((p[u.id]||{})[i])))?'<p style="font-size:10px;margin-top:8px">'+codesList().map(x=>esc(x.c)+' = '+esc(x.n)+(x.h?' ('+esc(x.h)+')':'')).join(' · ')+'</p>':''}<p style="font-size:9px;color:#666;margin-top:12px">Imprimé le ${frD(todayS())} à ${hhmm(Date.now())}</p></div>`}
 function outPlan(weeks){$('#printArea').innerHTML='<style>@page{size:A4 landscape;margin:8mm}</style>'+weeks.map(printPlan).join('');outDoc('Planning semaine '+isoWeek(weeks[0]),1)}
 /* dossier pour un contrôle : toutes les feuilles d'une période en un seul document */
 async function controlFile(){const t=todayS();const r=await new Promise(res=>info(`<h2>🗂 Dossier pour un contrôle</h2><p class="meta">Toutes les feuilles enregistrées sur la période, dans un seul document à imprimer ou à partager.</p>
@@ -1928,7 +1932,7 @@ window.onNativeSaved=(ok,where)=>toast(ok?'Enregistré dans '+where:'Erreur d\'e
 
 /* ===================== REGLAGES ===================== */
 $('#tpOpen').onclick=()=>{tpUnlock=Date.now()+10*60000;show('tips')};
-$('#pinOk').onclick=async()=>{if(!await askAuth('Accès administrateur',['admin']))return;$('#lockBox').classList.add('hidden');$('#paramBox').classList.remove('hidden');renderParams();renderBk();renderHc();renderWebAcc();$('#rcMail').value=CFG.recapMail||'';$('#rcWeek').value=addD(monday(todayS()),-7);$('#oList').innerHTML=oubliHTML()};
+$('#pinOk').onclick=async()=>{if(!await askAuth('Accès administrateur',['admin']))return;$('#lockBox').classList.add('hidden');$('#paramBox').classList.remove('hidden');renderParams();renderBk();renderHc();renderWebAcc();renderCodes();$('#rcMail').value=CFG.recapMail||'';$('#rcWeek').value=addD(monday(todayS()),-7);$('#oList').innerHTML=oubliHTML()};
 $('#rcSave').onclick=()=>{const v=$('#rcMail').value.trim();if(v&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))return toast('Adresse e-mail invalide');CFG.recapMail=v;put('cfg',CFG);toast(v?'Adresse enregistrée : '+v:'Adresse effacée')};
 $('#rcSee').onclick=()=>{const m=monday($('#rcWeek').value||todayS());$('#printArea').innerHTML='<style>@page{size:A4;margin:8mm}</style>'+recapHTML(m);outDoc('Récap semaine '+isoWeek(m),0)};
 $('#rcNow').onclick=()=>{if(!CFG.recapMail&&!$('#rcMail').value.trim())return toast('Indique d\'abord ton adresse e-mail');if(!CFG.recapMail){CFG.recapMail=$('#rcMail').value.trim();put('cfg',CFG)}sendRecap(monday($('#rcWeek').value||todayS()))};
@@ -2155,8 +2159,10 @@ const hms=ts=>{const d=new Date(ts);return pad(d.getHours())+'h'+pad(d.getMinute
 const mins=m=>m>=60?Math.floor(m/60)+'h'+pad(m%60):m+' min';
 const fmtM=m=>{m=((m%1440)+1440)%1440;return Math.floor(m/60)+'h'+(m%60?pad(m%60):'')};
 function parseTime(t){const x=t.trim().toLowerCase().replace(/\s/g,'').match(/^(\d{1,2})(?:[h:.](\d{1,2})?)?$/);if(!x)return null;const h=+x[1],m=+(x[2]||0);if(h>24||m>59)return null;return h*60+m}
-const PCODE={M:'Maladie',F:'Vacances',E:'Extra'},isCode=v=>/^[A-Za-zÀ-ÿ]{1,3}$/.test((v||'').trim());
-function parseShift(str){if(!str||!str.trim())return [];if(isCode(str))return [];const out=[];
+const PCODE_DEF=[{c:'M',n:'Maladie',h:''},{c:'F',n:'Vacances',h:''},{c:'E',n:'Extra',h:''},{c:'X',n:'Indisponible',h:''}],isCode=v=>/^[A-Za-zÀ-ÿ]{1,3}$/.test((v||'').trim());
+const codesList=()=>Array.isArray(CFG.codes)?CFG.codes:PCODE_DEF,codeDef=v=>codesList().find(x=>x.c===(v||'').trim().toUpperCase());
+function parseShift(str){if(str&&isCode(str)){const d=codeDef(str);return d&&d.h?(parseShiftRaw(d.h)||[]):[]}return parseShiftRaw(str)}
+function parseShiftRaw(str){if(!str||!str.trim())return [];const out=[];
   for(const part of str.split(/[\/,+;]|\bet\b/)){if(!part.trim())continue;const ab=part.split(/[-–à]|\ba\b/).filter(x=>x.trim());if(ab.length!==2)return null;
     const a=parseTime(ab[0]),b=parseTime(ab[1]);if(a==null||b==null)return null;out.push([a,b<=a?b+1440:b])}
   return out}
@@ -2164,7 +2170,7 @@ function planStr(uid,d){const p=PLAN[monday(d)];return p&&p[uid]&&p[uid][wd(d)]|
 function planAuth(uid,d){const p=PLAN[monday(d)];return p&&p[uid]&&p[uid]['a'+wd(d)]||''} /* début plus tôt validé par le responsable, ex '09:50' */
 function planSegs(uid,d){const S=(parseShift(planStr(uid,d))||[]).map(g=>[...g]);const a=planAuth(uid,d);
   if(a&&S.length){const m=a.split(':');const v=+m[0]*60+(+m[1]||0);if(v<S[0][0])S[0][0]=v}return S}
-function planTxt(uid,d){const pv=planStr(uid,d);if(isCode(pv))return pv.trim().toUpperCase();const t=(parseShift(planStr(uid,d))||[]).map(([a,b])=>fmtM(a)+'-'+fmtM(b)).join(' / ');const a=planAuth(uid,d);return t&&a?t+' (⏩ '+a.replace(':','h')+')':t}
+function planTxt(uid,d){const pv=planStr(uid,d);if(isCode(pv)){const d=codeDef(pv),hh=d&&d.h?(parseShiftRaw(d.h)||[]).map(([a,b])=>fmtM(a)+'-'+fmtM(b)).join(' / '):'';return pv.trim().toUpperCase()+(hh?' ('+hh+')':'')}const t=(parseShift(planStr(uid,d))||[]).map(([a,b])=>fmtM(a)+'-'+fmtM(b)).join(' / ');const a=planAuth(uid,d);return t&&a?t+' (⏩ '+a.replace(':','h')+')':t}
 function lateInfo(d,e){const S=planSegs(e.uid,d);if(!S.length)return null;const base=parse(d).getTime();
   const im=(e.in-base)/60000;const seg=S.reduce((x,y)=>Math.abs(y[0]-im)<Math.abs(x[0]-im)?y:x);
   const diff=Math.floor(im)-seg[0]; // à la minute près de l'horloge : 16h05 pour 16h00 = 5 min de retard
@@ -2223,15 +2229,15 @@ function cardPlan(u,o){const d=todayS(),S=planSegs(u.id,d);if(!S.length)return '
   const todayIn=(PTS[d]||[]).some(e=>e.uid===u.id);
   if(!o&&!todayIn){const now=new Date(),nm=now.getHours()*60+now.getMinutes(),st=S[0][0];if(nm>st)h+=`<br><span class="late">⚠ En retard de ${mins(nm-st)}</span>`}
   return h}
-function renderPlan(){const m=plWeek,p=PLAN[m]||{},T=todayS();
+function renderPlan(){cgBadge();const m=plWeek,p=PLAN[m]||{},T=todayS();
   $('#plWeekTxt').textContent='semaine '+isoWeek(m)+' (du '+frD(m)+' au '+frD(addD(m,6))+')';
   $('#plEditBtn').textContent=plEdit?'✔ Terminer':'✏️ Modifier le planning';$('#plCopy').classList.toggle('hidden',!plEdit);
-  $('#plHelp').textContent=plEdit?'Format : 9h-15h  ou  9h30-14h30 / 18h30-23h. Case vide = repos. Ou une lettre : M = maladie, F = vacances, E = extra (ou n\'importe quelle autre lettre).':'Horaires prévus de chacun. Le retard est calculé automatiquement à l\'arrivée.';
+  $('#plHelp').textContent=plEdit?'Format : 9h-15h  ou  9h30-14h30 / 18h30-23h. Case vide = repos. Ou un code (lettres définies dans Réglages) : '+codesList().map(x=>x.c+' = '+x.n).join(', ')+'.':'Horaires prévus de chacun. Le retard est calculé automatiquement à l\'arrivée.';
   let h='<tr><th></th>'+[1,2,3,4,5,6,7].map(i=>`<th>${JOURS[i].slice(0,3)} ${frD(addD(m,i-1)).slice(0,5)}</th>`).join('')+'</tr>';
   const OB={};for(const x of oublis(30))OB[x.e.uid]=(OB[x.e.uid]||0)+1;
   for(const u of staff()){h+=`<tr><td class="n">${esc(u.nom)}${OB[u.id]?` <span title="fermetures sans les tâches (30 jours)" style="background:#dc2626;color:#fff;border-radius:9px;padding:0 6px;font-size:11px">⚠ ${OB[u.id]}</span>`:''}</td>`;
     for(let i=1;i<=7;i++){const d=addD(m,i-1),v=(p[u.id]||{})[i]||'',bad=v&&parseShift(v)===null;
-      h+=`<td class="${d===T?'today':''}">${plEdit?`<input data-u="${u.id}" data-j="${i}" value="${esc(v)}" placeholder="repos" maxlength="40" style="${bad?'border-color:var(--red)':''}">`:(v?(bad?`<span class="late">${esc(v)} ?</span>`:isCode(v)?`<b title="${esc(PCODE[v.trim().toUpperCase()]||'')}" style="color:${/^m$/i.test(v.trim())?'#dc2626':/^f$/i.test(v.trim())?'#2563eb':/^e$/i.test(v.trim())?'#16a34a':'#7c3aed'}">${esc(v.trim().toUpperCase())}</b>`:planTxt(u.id,d)):'<span class="meta">—</span>')}</td>`}
+      h+=`<td class="${d===T?'today':''}">${plEdit?`<input data-u="${u.id}" data-j="${i}" value="${esc(v)}" placeholder="repos" maxlength="40" style="${bad?'border-color:var(--red)':''}">`:(v?(bad?`<span class="late">${esc(v)} ?</span>`:isCode(v)?`<b title="${esc((codeDef(v)||{}).n||'')}" style="color:${/^m$/i.test(v.trim())?'#dc2626':/^f$/i.test(v.trim())?'#2563eb':/^e$/i.test(v.trim())?'#16a34a':'#7c3aed'}">${esc(planTxt(u.id,d))}</b>`:planTxt(u.id,d)):'<span class="meta">—</span>')}</td>`}
     h+='</tr>'}
   $('#plTab').innerHTML=h;
   $('#plTab').querySelectorAll('input').forEach(el=>el.onchange=()=>{const v=el.value.trim();
@@ -2838,14 +2844,14 @@ function kick(){clearTimeout(kickT);kickT=setTimeout(syncOnce,300)}
 function cloudPut(k,v){if(!cloudOn())return;OUT.add(k);saveOut();kick()}
 function photoQueue(id,delOp){if(!cloudOn())return;OUTPH.add((delOp?'-':'')+id);saveOut();kick()}
 function setCloud(k,v){CLOUD[k]=v;localPut('cl:'+k,v==null?null:v)}
-function localValue(k){if(k==='cfg')return CFG;const pre=kPre(k),key=k.slice(pre.length+1);const m={d:DAYS,w:WEEKS,pt:PTS,pl:PLAN,rc:RCP,rs:RSV,ht:HTL,mn:MEN,co:CMD,ms:MSG,fa:FAC,pj:PJM,tr:TKR,iv:IVS,av:AVS,tp:TPS,dv:DV}[pre];return m?m[key]:null}
-function localKeys(){const L=['cfg'];for(const k in DAYS)L.push('d:'+k);for(const k in WEEKS)L.push('w:'+k);for(const k in PTS)L.push('pt:'+k);for(const k in PLAN)L.push('pl:'+k);for(const k in RCP)L.push('rc:'+k);for(const k in RSV)L.push('rs:'+k);for(const k in HTL)L.push('ht:'+k);for(const k in MEN)L.push('mn:'+k);for(const k in CMD)L.push('co:'+k);for(const k in MSG)L.push('ms:'+k);for(const k in FAC)L.push('fa:'+k);for(const k in PJM)L.push('pj:'+k);for(const k in TKR)L.push('tr:'+k);for(const k in IVS)L.push('iv:'+k);for(const k in AVS)L.push('av:'+k);for(const k in TPS)L.push('tp:'+k);return L}
+function localValue(k){if(k==='cfg')return CFG;const pre=kPre(k),key=k.slice(pre.length+1);const m={d:DAYS,w:WEEKS,pt:PTS,pl:PLAN,rc:RCP,rs:RSV,ht:HTL,mn:MEN,co:CMD,ms:MSG,fa:FAC,pj:PJM,tr:TKR,iv:IVS,av:AVS,tp:TPS,cg:CGS,dv:DV}[pre];return m?m[key]:null}
+function localKeys(){const L=['cfg'];for(const k in DAYS)L.push('d:'+k);for(const k in WEEKS)L.push('w:'+k);for(const k in PTS)L.push('pt:'+k);for(const k in PLAN)L.push('pl:'+k);for(const k in RCP)L.push('rc:'+k);for(const k in RSV)L.push('rs:'+k);for(const k in HTL)L.push('ht:'+k);for(const k in MEN)L.push('mn:'+k);for(const k in CMD)L.push('co:'+k);for(const k in MSG)L.push('ms:'+k);for(const k in FAC)L.push('fa:'+k);for(const k in PJM)L.push('pj:'+k);for(const k in TKR)L.push('tr:'+k);for(const k in IVS)L.push('iv:'+k);for(const k in AVS)L.push('av:'+k);for(const k in TPS)L.push('tp:'+k);for(const k in CGS)L.push('cg:'+k);return L}
 function removedIds(k,v){const c=CLOUD[k];if(!c)return[];
   if(kPre(k)==='d'){const a=(c.tasks)||{},b=(v&&v.tasks)||{};return Object.keys(a).filter(x=>!(x in b))}
-  if(kPre(k)==='pt'||kPre(k)==='rc'||kPre(k)==='rs'||kPre(k)==='ht'||kPre(k)==='mn'||kPre(k)==='ms'||kPre(k)==='fa'||kPre(k)==='tr'||kPre(k)==='iv'||kPre(k)==='av'){const ids=new Set((v||[]).map(e=>e.id));return(c||[]).map(e=>e.id).filter(x=>!ids.has(x))}return[]}
+  if(kPre(k)==='pt'||kPre(k)==='rc'||kPre(k)==='rs'||kPre(k)==='ht'||kPre(k)==='mn'||kPre(k)==='ms'||kPre(k)==='fa'||kPre(k)==='tr'||kPre(k)==='iv'||kPre(k)==='av'||kPre(k)==='cg'){const ids=new Set((v||[]).map(e=>e.id));return(c||[]).map(e=>e.id).filter(x=>!ids.has(x))}return[]}
 function mergeVals(k,loc,rem,rm){const pre=kPre(k);rm=new Set(rm||[]);
   if(pre==='d'&&loc&&rem){const t={...(rem.tasks||{}),...(loc.tasks||{})};rm.forEach(i=>delete t[i]);const o={...rem,...loc,tasks:t};if(rem.temps||loc.temps)o.temps={...(rem.temps||{}),...(loc.temps||{})};return o}
-  if((pre==='pt'||pre==='rc'||pre==='rs'||pre==='ht'||pre==='mn'||pre==='ms'||pre==='fa'||pre==='tr'||pre==='iv'||pre==='av')&&loc&&rem){const by={};for(const e of rem)by[e.id]=e;for(const e of loc)by[e.id]=e;rm.forEach(i=>delete by[i]);return Object.values(by).sort((a,b)=>(a.in||a.ts)-(b.in||b.ts))}
+  if((pre==='pt'||pre==='rc'||pre==='rs'||pre==='ht'||pre==='mn'||pre==='ms'||pre==='fa'||pre==='tr'||pre==='iv'||pre==='av'||pre==='cg')&&loc&&rem){const by={};for(const e of rem)by[e.id]=e;for(const e of loc)by[e.id]=e;rm.forEach(i=>delete by[i]);return Object.values(by).sort((a,b)=>(a.in||a.ts)-(b.in||b.ts))}
   return loc??rem}
 /* même personne créée sur deux appareils (ids différents) : on garde une seule fiche et on rattache ses pointages */
 function remapUsers(oldC,nv){if(!oldC||!oldC.users||!nv||!nv.users)return;const byName={},map={};for(const u of nv.users)byName[u.nom.trim().toLowerCase()]=u.id;
@@ -2858,7 +2864,7 @@ function applyRemote(k,v){
   if(k==='cfg'){if(!v)return;remapUsers(CFG,v);CFG=v;if(migrateCfg()){localPut(k,CFG);OUT.add('cfg');saveOut();kick()}else localPut(k,v);applyCfg();refreshSoon();
     if(faResolve&&CFG.users&&CFG.users.some(u=>u.role==='admin'&&u.hash)){$('#mAuth').classList.add('hidden');$('#aNameL').classList.add('hidden');$('#aUser').parentElement.classList.remove('hidden');$('#aCancel').classList.remove('hidden');$('#aPwd2Lbl').classList.add('hidden');$('#aJoin').classList.add('hidden');const r=faResolve;faResolve=null;r()}
     return}
-  const pre=kPre(k),key=k.slice(pre.length+1),map={d:DAYS,w:WEEKS,pt:PTS,pl:PLAN,rc:RCP,rs:RSV,ht:HTL,mn:MEN,co:CMD,ms:MSG,fa:FAC,pj:PJM,tr:TKR,iv:IVS,av:AVS,tp:TPS,dv:DV}[pre];if(!map)return;
+  const pre=kPre(k),key=k.slice(pre.length+1),map={d:DAYS,w:WEEKS,pt:PTS,pl:PLAN,rc:RCP,rs:RSV,ht:HTL,mn:MEN,co:CMD,ms:MSG,fa:FAC,pj:PJM,tr:TKR,iv:IVS,av:AVS,tp:TPS,cg:CGS,dv:DV}[pre];if(!map)return;
   if(v==null){delete map[key];localDel(k)}else{map[key]=v;localPut(k,v)}}
 let rfT=null;function refreshSoon(){clearTimeout(rfT);rfT=setTimeout(()=>{if(VIEW!=='params'&&$('#mSign').classList.contains('hidden')&&$('#mCam').classList.contains('hidden'))refresh()},300)}
 
@@ -2982,6 +2988,54 @@ function bindWebAcc(){document.querySelectorAll('[data-wgr]').forEach(b=>b.oncli
     ()=>{$('#wOk').onclick=async()=>{const p1=$('#wPw').value,p2=$('#wPw2').value;if(p1.length<6)return toast('6 caractères minimum');if(p1!==p2)return toast('Les deux mots de passe sont différents');
       $('#wOk').disabled=true;try{await setPwd(u,p1);put('cfg',CFG);await grantWeb(u,p1);closeInfo();toast('✔ '+u.nom+' a maintenant un accès en ligne');renderWebAcc()}catch(e){$('#wOk').disabled=false;toast('⚠ '+(e.message||e))}}})});
   document.querySelectorAll('[data-wrv]').forEach(b=>b.onclick=async()=>{const u=CFG.users.find(x=>x.id===b.dataset.wrv);if(!confirm('Retirer l\'accès en ligne de '+u.nom+' ? Son appareil ne recevra plus rien.'))return;try{await revokeWeb(u);toast('Accès retiré');renderWebAcc()}catch(e){toast('⚠ '+(e.message||e))}})}
+/* ---- demandes de congé / jours impossibles ---- */
+const cgAll=()=>{const L=[];for(const k in CGS)L.push(...(CGS[k]||[]));return L.sort((a,b)=>b.ts-a.ts)};
+const cgTypes={conge:'🏖 Congé',indispo:'🚫 Je ne peux pas travailler'};
+const cgDays=(a,b)=>{const L=[];for(let d=a;d<=b&&L.length<62;d=addD(d,1))L.push(d);return L};
+const cgSave=mo=>{if(CGS[mo]&&CGS[mo].length)put('cg:'+mo,CGS[mo]);else{delete CGS[mo];del('cg:'+mo)}};
+const cgTxt=r=>(r.from===r.to?frD(r.from):'du '+frD(r.from)+' au '+frD(r.to))+' ('+cgDays(r.from,r.to).length+' j)';
+const cgSt=r=>r.st==='ok'?'<span style="color:#16a34a">✔ accepté</span>':r.st==='non'?'<span style="color:#dc2626">✖ refusé</span>':'<span style="color:#b45309">⏳ en attente</span>';
+function cgBadge(){const n=cgAll().filter(r=>r.st==='att').length;const el=$('#plLeaveN');if(el)el.textContent=n?'('+n+')':''}
+function cgMine(uid){const L=cgAll().filter(r=>r.uid===uid);return L.length?L.slice(0,8).map(r=>`<div style="padding:5px 0;border-bottom:1px dotted var(--line)">${esc(cgTypes[r.type]||'')} · ${cgTxt(r)} — ${cgSt(r)}${r.note?`<div class="meta">${esc(r.note)}</div>`:''}</div>`).join(''):'<p class="meta">Aucune demande pour l\'instant.</p>'}
+function cgDialog(){const me=CUR_U(),fixed=me&&me.role!=='boss'?me:null,T=todayS();NORO=true;
+  info(`<h2>🏖 Demande de congé</h2>
+    ${fixed?`<p style="font-size:17px"><b>${esc(fixed.nom)}</b></p>`:`<label>Qui es-tu ?<select id="cgU">${staff().map(u=>`<option value="${u.id}">${esc(u.nom)}</option>`).join('')}</select></label>`}
+    <label>Type<select id="cgT"><option value="conge">🏖 Congé / vacances</option><option value="indispo">🚫 Jours où je ne peux pas travailler</option></select></label>
+    <div class="row"><label class="grow">Du<input type="date" id="cgA" value="${addD(T,1)}"></label><label class="grow">Au<input type="date" id="cgB" value="${addD(T,1)}"></label></div>
+    <label>Remarque (facultatif)<input id="cgN" maxlength="200" placeholder="ex. mariage, rendez-vous…"></label>
+    <div class="row" style="margin-top:10px"><button class="btn ghost" id="iClose">Fermer</button><span class="grow"></span><button class="btn ok" id="cgOk">Envoyer la demande</button></div>
+    <h3 style="margin:14px 0 4px;font-size:15px">Mes demandes</h3><div id="cgList"></div>`,
+  ()=>{setTimeout(()=>NORO=false,0);const uid=()=>fixed?fixed.id:$('#cgU').value,show=()=>{$('#cgList').innerHTML=cgMine(uid())};show();if($('#cgU'))$('#cgU').onchange=show;
+    $('#cgA').onchange=()=>{if($('#cgB').value<$('#cgA').value)$('#cgB').value=$('#cgA').value};
+    $('#cgOk').onclick=()=>{const a=$('#cgA').value,b=$('#cgB').value;if(!a||!b||b<a)return toast('Dates incorrectes');if(a<T)return toast('La date de début est déjà passée');
+      const u=CFG.users.find(x=>x.id===uid());if(!u)return;const mo=a.slice(0,7);
+      (CGS[mo]=CGS[mo]||[]).push({id:'cg'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),uid:u.id,nom:u.nom,type:$('#cgT').value,from:a,to:b,note:$('#cgN').value.trim(),ts:Date.now(),st:'att'});cgSave(mo);
+      $('#cgN').value='';show();cgBadge();toast('✔ Demande envoyée au responsable')}})}
+async function cgAdmin(){if(!await askAuth('Demandes de congé',['chef']))return;
+  const draw=()=>{const L=cgAll(),P=L.filter(r=>r.st==='att'),H=L.filter(r=>r.st!=='att').slice(0,15);
+    const row=(r,btn)=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(r.nom)}</b> · ${esc(cgTypes[r.type]||'')}<br>${cgTxt(r)} ${r.st==='att'?'':cgSt(r)}${r.note?`<div class="meta">${esc(r.note)}</div>`:''}${btn?`<div class="row" style="margin-top:6px;gap:6px"><button class="btn ok sm" data-cgo="${r.id}">✔ Accepter</button><button class="btn danger sm" data-cgn="${r.id}">✖ Refuser</button></div>`:`<div class="row" style="margin-top:4px"><span class="grow"></span><button class="btn ghost sm" data-cgd="${r.id}">🗑</button></div>`}</div>`;
+    $('#cgAdm').innerHTML=(P.length?P.map(r=>row(r,1)).join(''):'<p class="meta">Aucune demande en attente.</p>')+(H.length?'<h3 style="margin:12px 0 2px;font-size:15px">Déjà traitées</h3>'+H.map(r=>row(r,0)).join(''):'');
+    const find=id=>{for(const mo in CGS){const r=(CGS[mo]||[]).find(x=>x.id===id);if(r)return[mo,r]}return[]};
+    document.querySelectorAll('[data-cgo]').forEach(b=>b.onclick=()=>{const[mo,r]=find(b.dataset.cgo);if(!r)return;r.st='ok';cgSave(mo);
+      const code=r.type==='conge'?'F':'X';if(Array.isArray(CFG.codes)&&!CFG.codes.some(x=>x.c===code)){CFG.codes.push({c:code,n:code==='F'?'Vacances':'Indisponible',h:''});put('cfg',CFG)}
+      let skip=0;const W={};for(const d of cgDays(r.from,r.to)){const m=monday(d),cur=((PLAN[m]||{})[r.uid]||{})[wd(d)];if(cur&&!isCode(cur)){skip++;continue}const P=PLAN[m]=PLAN[m]||{},U=P[r.uid]=P[r.uid]||{};U[wd(d)]=code;W[m]=1}
+      for(const m in W)put('pl:'+m,PLAN[m]);renderPlan();cgBadge();draw();toast('✔ Accepté'+(skip?' — '+skip+' jour(s) déjà planifié(s) non modifié(s) : à changer dans le planning':' — planning mis à jour ('+code+')'))});
+    document.querySelectorAll('[data-cgn]').forEach(b=>b.onclick=()=>{const[mo,r]=find(b.dataset.cgn);if(!r)return;r.st='non';cgSave(mo);cgBadge();draw();toast('Demande refusée')});
+    document.querySelectorAll('[data-cgd]').forEach(b=>b.onclick=()=>{const[mo,r]=find(b.dataset.cgd);if(!r)return;CGS[mo]=CGS[mo].filter(x=>x.id!==r.id);cgSave(mo);cgBadge();draw()})};
+  info('<h2>📋 Demandes de congé</h2><div id="cgAdm"></div><div class="row" style="margin-top:10px"><span class="grow"></span><button class="btn ghost" id="iClose">Fermer</button></div>',draw)}
+$('#plLeave').onclick=cgDialog;$('#plLeaveAdm').onclick=cgAdmin;
+/* le téléphone du responsable est prévenu des nouvelles demandes */
+setInterval(()=>{try{if(!MAIN())return;const seen=+localStorage.getItem('pn_cgSeen')||0;const N=cgAll().filter(r=>r.st==='att'&&r.ts>seen).sort((a,b)=>a.ts-b.ts);if(!N.length)return;
+  localStorage.setItem('pn_cgSeen',String(N[N.length-1].ts));for(const r of N.slice(-3)){const t='🏖 Demande de '+r.nom,b=cgTxt(r)+(r.type==='indispo'?' · ne peut pas travailler':'');toast(t+' : '+b);if(native()&&Android.notify)try{Android.notify(t,b)}catch(e){}}cgBadge()}catch(e){}},30000);
+function renderCodes(){const el=$('#codesCfg');if(!el)return;const L=codesList();
+  el.innerHTML=L.map((x,i)=>`<div class="row" style="gap:6px;margin-bottom:6px;flex-wrap:wrap"><input data-cf="c" data-i="${i}" value="${esc(x.c)}" maxlength="3" placeholder="Lettre" style="width:64px;text-transform:uppercase;font-weight:700"><input data-cf="n" data-i="${i}" value="${esc(x.n)}" placeholder="Nom (ex. Maladie)" class="grow" style="min-width:110px"><input data-cf="h" data-i="${i}" value="${esc(x.h||'')}" placeholder="Horaires (vide = repos)" style="width:150px"><button class="btn danger sm" data-cfd="${i}">✕</button></div>`).join('')+'<button class="btn sec sm" id="cfAdd">+ Ajouter une lettre</button>';
+  const save=()=>{CFG.codes=L;put('cfg',CFG)};
+  el.querySelectorAll('input').forEach(inp=>inp.onchange=()=>{const i=+inp.dataset.i,k=inp.dataset.cf;let v=inp.value.trim();
+    if(k==='c'){v=v.toUpperCase();if(!isCode(v))return toast('Lettre(s) seulement, 3 maximum');if(L.some((x,j)=>j!==i&&x.c===v))return toast('Cette lettre existe déjà')}
+    if(k==='h'&&v&&(parseShiftRaw(v)===null||!parseShiftRaw(v).length)){inp.style.borderColor='var(--red)';return toast('Horaire non compris : ex. 9h-15h ou 9h-14h / 18h-23h')}
+    inp.style.borderColor='';L[i][k]=v;if(k==='c')inp.value=v;save();toast('✔ Enregistré')});
+  el.querySelectorAll('[data-cfd]').forEach(b=>b.onclick=()=>{if(!confirm('Supprimer la lettre '+L[+b.dataset.cfd].c+' ?'))return;L.splice(+b.dataset.cfd,1);save();renderCodes()});
+  $('#cfAdd').onclick=()=>{let c='A';const used=new Set(L.map(x=>x.c));for(const ch of 'ABCDGHIJKLNOPQRSTUVWXYZ')if(!used.has(ch)){c=ch;break}L.push({c,n:'',h:''});save();renderCodes()}}
 function renderWebAcc(){const el=$('#webAcc');if(el){el.innerHTML=webAccHTML();bindWebAcc()}}
 
 /* ---- tout reprendre de l'appareil principal (téléphone) ---- */
@@ -3116,7 +3170,7 @@ function migrateCfg(){let ch=0;if(CFG.cmdCat&&!CFG.cmdSalle2){CFG.cmdCat.salle=C
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   const all=await idbAll();
   CFG=all.cfg||JSON.parse(JSON.stringify(DEFCFG));if(!CFG.start){CFG.start=todayS();put('cfg',CFG)}
-  for(const k in all){if(k.startsWith('d:'))DAYS[k.slice(2)]=all[k];else if(k.startsWith('w:'))WEEKS[k.slice(2)]=all[k];else if(k.startsWith('pt:'))PTS[k.slice(3)]=all[k];else if(k.startsWith('pl:'))PLAN[k.slice(3)]=all[k];else if(k.startsWith('rc:'))RCP[k.slice(3)]=all[k];else if(k.startsWith('rs:'))RSV[k.slice(3)]=all[k];else if(k.startsWith('ht:'))HTL[k.slice(3)]=all[k];else if(k.startsWith('mn:'))MEN[k.slice(3)]=all[k];else if(k.startsWith('co:'))CMD[k.slice(3)]=all[k];else if(k.startsWith('ms:'))MSG[k.slice(3)]=all[k];else if(k.startsWith('fa:'))FAC[k.slice(3)]=all[k];else if(k.startsWith('pj:'))PJM[k.slice(3)]=all[k];else if(k.startsWith('tr:'))TKR[k.slice(3)]=all[k];else if(k.startsWith('iv:'))IVS[k.slice(3)]=all[k];else if(k.startsWith('av:'))AVS[k.slice(3)]=all[k];else if(k.startsWith('tp:'))TPS[k.slice(3)]=all[k]}
+  for(const k in all){if(k.startsWith('d:'))DAYS[k.slice(2)]=all[k];else if(k.startsWith('w:'))WEEKS[k.slice(2)]=all[k];else if(k.startsWith('pt:'))PTS[k.slice(3)]=all[k];else if(k.startsWith('pl:'))PLAN[k.slice(3)]=all[k];else if(k.startsWith('rc:'))RCP[k.slice(3)]=all[k];else if(k.startsWith('rs:'))RSV[k.slice(3)]=all[k];else if(k.startsWith('ht:'))HTL[k.slice(3)]=all[k];else if(k.startsWith('mn:'))MEN[k.slice(3)]=all[k];else if(k.startsWith('co:'))CMD[k.slice(3)]=all[k];else if(k.startsWith('ms:'))MSG[k.slice(3)]=all[k];else if(k.startsWith('fa:'))FAC[k.slice(3)]=all[k];else if(k.startsWith('pj:'))PJM[k.slice(3)]=all[k];else if(k.startsWith('tr:'))TKR[k.slice(3)]=all[k];else if(k.startsWith('iv:'))IVS[k.slice(3)]=all[k];else if(k.startsWith('av:'))AVS[k.slice(3)]=all[k];else if(k.startsWith('tp:'))TPS[k.slice(3)]=all[k];else if(k.startsWith('cg:'))CGS[k.slice(3)]=all[k]}
   if(migrateCfg())put('cfg',CFG);
   if(todayS()<='2026-11-23'){const mo='2026-11',L=MEN[mo]=MEN[mo]||[];let c=0;for(const n of ['6','7','8']){const id='mp-1123-'+n;if(!L.some(x=>x.id===id)){L.push({id,ch:n,date:'2026-11-23',ts:1795392000000,prevu:1});c=1}}if(c)put('mn:'+mo,L)}
   if(!localStorage.getItem('pn_chNotif')){chNotified=Date.now();localStorage.setItem('pn_chNotif',chNotified)}
