@@ -2154,7 +2154,7 @@ async function punch(uid){if(RESTRICT()&&!remoteNoPunch()&&uid!==(CUR_U()||{}).i
 
 /* ---- départ : au moins un service (matin ou soir) avec les températures de tous les frigos relevées ---- */
 function tempDone(d){const F=CFG.frigos||[];if(!F.length)return true;return tslots().some(sl=>F.every(f=>trec(d,f.id,sl)))}
-async function tempBlock(u,d){if(u.libre||tempDone(d))return true;
+async function tempBlock(u,d){if(u.libre||poste(u)!=='cuisine'||tempDone(d))return true;
   const F=CFG.frigos||[],SL=tslots(),sl=SL[SL.length-1],M=F.filter(f=>!trec(d,f.id,sl));
   const ok=await new Promise(res=>info(`<h2>⛔ Départ bloqué</h2><p style="font-size:16px">Aucun service n'a ses températures complètes aujourd'hui. Relève maintenant le service du <b>${esc(sl)}</b> pour pouvoir partir.</p>
     ${M.map(f=>`<div class="row" style="align-items:center;gap:8px;margin:6px 0"><div class="grow"><b>${esc(f.nom)}</b><div class="meta">${esc(tLim(f))}</div></div><input data-tf="${f.id}" inputmode="decimal" placeholder="${f.max<0?'-18':'3,5'}" style="width:96px;margin:0;text-align:center;font-size:20px"></div>`).join('')}
