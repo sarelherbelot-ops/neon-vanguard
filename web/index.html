@@ -2773,7 +2773,7 @@ $('#phPdf').onclick=()=>{const R=phRows();if(!R.length)return toast('Rien à imp
     return `<div class="pg" style="font-size:12px"><h1 style="font-size:16px;margin:0 0 2px">Feuille d'heures — ${esc(g.nom)}</h1>
       <p style="margin:0 0 6px">${esc(CFG.nom)} · du ${frD(a)} au ${frD(b)}</p>
       <table style="border-collapse:collapse;width:100%;font-size:${g.rows.length>40?8.5:g.rows.length>30?9.5:10.5}px;line-height:1.25"><tr><th ${TH}>Date</th><th ${TH}>Prévu</th><th ${TH}>Arrivée</th><th ${TH}>Retard</th><th ${TH}>Départ</th><th ${TH}>Pause</th><th ${TH}>Heures comptées</th></tr>${rows}
-      <tr><td ${T} colspan="6" style="border:1px solid #999;padding:6px;text-align:right"><b>TOTAL</b></td><td ${T}><b>${dur(tot)}</b></td><td ${T}><b>${nr}</b></td></tr></table>
+      <tr><td ${T} colspan="6" style="border:1px solid #999;padding:6px;text-align:right"><b>TOTAL</b></td><td ${T}><b>${dur(tot)}</b></td></tr></table>
       <p>Retards : ${nl?nl+' ('+mins(ml)+')':'aucun'}</p>
       <div style="display:flex;gap:40px;margin-top:22px"><div style="flex:1;border-top:1px solid #000;padding-top:4px">Signature de l'employé</div><div style="flex:1;border-top:1px solid #000;padding-top:4px">Signature du responsable</div></div>
       <p style="font-size:8px;color:#666;margin-top:8px">Imprimé le ${frD(todayS())}</p></div>`}).join('');
