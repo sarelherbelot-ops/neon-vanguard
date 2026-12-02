@@ -2335,12 +2335,14 @@ function rotFill(force){try{if(typeof RESTRICT==='function'&&RESTRICT()&&!MAIN()
   if(!CFG.rot){CFG.rot={on:1,start:'2026-12-14'};put('cfg',CFG)}
   const R=CFG.rot;if(!R.on)return 0;let c=0;const end=addD(todayS(),77);
   for(let m=force&&monday(force)>monday(R.start)?monday(force):monday(R.start);m<=end;m=addD(m,7)){const k=rotWeek(m);if(!k)continue;
-    const cur=PLAN[m];if(!force&&cur&&Object.keys(cur).length)continue;
     if(force&&m<monday(todayS()))continue;
-    const P=rotBuild(k);if(!Object.keys(P).length)continue;PLAN[m]=P;put('pl:'+m,P);c++}
-  return c}catch(e){return 0}}
+    R.done=R.done||{};if(!force&&R.done[m])continue;
+    const T=rotBuild(k);if(!Object.keys(T).length)continue;
+    if(force){PLAN[m]=T}else{const P=PLAN[m]=PLAN[m]||{};for(const u in T){const U=P[u]=P[u]||{};for(const j in T[u])if(!U[j])U[j]=T[u][j]}} /* complète seulement les jours vides : ce qui est déjà saisi est gardé */
+    put('pl:'+m,PLAN[m]);R.done[m]=1;c++}
+  if(c)put('cfg',CFG);return c}catch(e){return 0}}
 $('#plRot').onclick=async()=>{const R=CFG.rot||{on:1,start:'2026-12-14'};const w=rotWeek(plWeek);
-  const r=await new Promise(res=>info(`<h2>🔁 Rotation A / B</h2><p style="font-size:16px">${R.on?'Active':'Désactivée'} — la semaine du ${frD(R.start)} est la <b>A</b>, puis B, A, B… Chaque semaine à venir se remplit toute seule. Les semaines déjà modifiées à la main ne sont pas touchées.</p><p class="meta">Cette semaine : ${w?'semaine '+w:'avant le début de la rotation'}.</p><div class="row" style="flex-direction:column;align-items:stretch;gap:8px"><button class="btn sec" data-ro="1">Réappliquer A/B à partir de cette semaine (remplace)</button><button class="btn sec" data-ro="2">${R.on?'Désactiver':'Activer'} la rotation</button><button class="btn ghost" data-ro="0">Fermer</button></div>`,
+  const r=await new Promise(res=>info(`<h2>🔁 Rotation A / B</h2><p style="font-size:16px">${R.on?'Active':'Désactivée'} — la semaine du ${frD(R.start)} est la <b>A</b>, puis B, A, B… Chaque semaine à venir se remplit toute seule. Les jours déjà saisis à la main sont toujours gardés.</p><p class="meta">Cette semaine : ${w?'semaine '+w:'avant le début de la rotation'}.</p><div class="row" style="flex-direction:column;align-items:stretch;gap:8px"><button class="btn sec" data-ro="1">Réappliquer A/B à partir de cette semaine (remplace)</button><button class="btn sec" data-ro="2">${R.on?'Désactiver':'Activer'} la rotation</button><button class="btn ghost" data-ro="0">Fermer</button></div>`,
     ()=>{document.querySelectorAll('[data-ro]').forEach(b=>b.onclick=()=>{closeInfo();res(+b.dataset.ro)});$('#iClose')&&($('#iClose').onclick=()=>{closeInfo();res(0)})}));
   if(r===1){if(!w)return toast('Cette semaine est avant le début de la rotation');if(!confirm('Remplacer les plannings de cette semaine et des suivantes par les modèles A/B ?'))return;if(!CFG.rot){CFG.rot=R;}const n=rotFill(plWeek);renderPlan();toast('✔ '+n+' semaine(s) mises à jour')}
   else if(r===2){CFG.rot=R;R.on=R.on?0:1;put('cfg',CFG);if(R.on){const n=rotFill();toast('Rotation activée'+(n?' — '+n+' semaine(s) remplie(s)':''))}else toast('Rotation désactivée');renderPlan()}};
