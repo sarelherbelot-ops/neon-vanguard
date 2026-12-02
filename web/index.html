@@ -315,6 +315,7 @@ body.readonly #roBar{display:block!important}
     <div class="row" style="margin-top:8px">
       <button class="adm-only btn sec sm" id="plEditBtn">✏️ Modifier le planning</button>
       <button class="adm-only btn ghost sm hidden" id="plCopy">Copier la semaine précédente</button>
+      <button class="adm-only btn ghost sm" id="plRot">🔁 Rotation A/B</button>
       <span class="grow"></span>
       <button class="adm-only btn sec sm" id="plImport">📥 Importer</button>
       <button class="btn sec sm" id="plLeave">🏖 Demander un congé</button>
@@ -2286,7 +2287,7 @@ function migVac(){if(CFG.vacV||RESTRICT())return;
   if(Array.isArray(CFG.codes)){const f=CFG.codes.find(x=>x.c==='F'&&/vacance/i.test(x.n||''));if(f&&!CFG.codes.some(x=>x.c==='V'))f.c='V'}
   for(const m of Object.keys(PLAN)){let ch=0;for(const u in PLAN[m]||{})for(const k in PLAN[m][u]){if(/^[1-7]$/.test(k)&&String(PLAN[m][u][k]).trim().toUpperCase()==='F'){PLAN[m][u][k]='V';ch=1}}if(ch)put('pl:'+m,PLAN[m])}
   CFG.vacV=1;put('cfg',CFG)}
-function renderPlan(){try{migVac()}catch(e){}cgBadge();renderLegend();const m=plWeek,p=PLAN[m]||{},T=todayS();
+function renderPlan(){try{migVac()}catch(e){}try{rotFill()}catch(e){}cgBadge();renderLegend();const m=plWeek,p=PLAN[m]||{},T=todayS();
   $('#plWeekTxt').textContent='semaine '+isoWeek(m)+' (du '+frD(m)+' au '+frD(addD(m,6))+')';
   $('#plEditBtn').textContent=plEdit?'✔ Terminer':'✏️ Modifier le planning';$('#plCopy').classList.toggle('hidden',!plEdit);
   $('#plHelp').textContent=plEdit?'Format : 9h-15h  ou  9h30-14h30 / 18h30-23h. Case vide = repos. Ou un code (lettres définies dans Réglages) : '+codesList().map(x=>x.c+' = '+x.n).join(', ')+'.':'Horaires prévus de chacun. Le retard est calculé automatiquement à l\'arrivée.';
@@ -2322,6 +2323,28 @@ function showHours(m){const L=plHours(m),tot=k=>L.reduce((a,x)=>a+x[k],0),past=m
     <div class="row" style="margin-top:10px"><span class="grow"></span><button class="btn ghost" id="iClose">Fermer</button></div>`,
   ()=>{$('#hwP').onclick=()=>showHours(addD(m,-7));$('#hwN').onclick=()=>showHours(addD(m,7))})}
 $('#plHours').onclick=async()=>{if(RESTRICT())return;if(!MAIN()&&!await askAuth('Heures par personne',['admin'],'Réservé à l\'administrateur'))return;showHours(plWeek)};
+
+/* ---- rotation automatique des plannings fixes : semaine A, semaine B, A, B… (modèles par prénom, jours 1=lundi..6=samedi) ---- */
+const ROT_C='11h-14h30 / 19h30-22h',ROT_M='11h-14h30';
+const ROT_TPL={A:{sarel:{2:'10h-16h',3:'10h-16h',4:'10h-F',5:'10h-F',6:'10h-F'},denis:{2:ROT_M,3:ROT_M,4:ROT_C,5:ROT_C,6:ROT_C},val:{1:'10h-F',2:'16h-F',3:'16h-F'}},
+ B:{sarel:{1:'10h-F',3:'10h-16h',4:'10h-16h',5:'10h-F',6:'10h-F'},denis:{1:ROT_C,3:ROT_M,4:ROT_M,5:ROT_C,6:ROT_C},val:{2:'10h-F',3:'16h-F',4:'16h-F'}}};
+function rotUser(k){return staff().find(u=>(u.nom||'').trim().toLowerCase().startsWith(k))}
+function rotWeek(m){const R=CFG.rot;if(!R)return'';const n=Math.round((parse(m)-parse(R.start))/604800000);return n<0?'':(n%2===0?'A':'B')}
+function rotBuild(k){const T=ROT_TPL[k],P={};for(const f in T){const u=rotUser(f);if(!u)continue;P[u.id]={};for(const j in T[f])P[u.id][j]=T[f][j]}return P}
+function rotFill(force){try{if(typeof RESTRICT==='function'&&RESTRICT()&&!MAIN())return 0;
+  if(!CFG.rot){CFG.rot={on:1,start:'2026-12-14'};put('cfg',CFG)}
+  const R=CFG.rot;if(!R.on)return 0;let c=0;const end=addD(todayS(),77);
+  for(let m=force&&monday(force)>monday(R.start)?monday(force):monday(R.start);m<=end;m=addD(m,7)){const k=rotWeek(m);if(!k)continue;
+    const cur=PLAN[m];if(!force&&cur&&Object.keys(cur).length)continue;
+    if(force&&m<monday(todayS()))continue;
+    const P=rotBuild(k);if(!Object.keys(P).length)continue;PLAN[m]=P;put('pl:'+m,P);c++}
+  return c}catch(e){return 0}}
+$('#plRot').onclick=async()=>{const R=CFG.rot||{on:1,start:'2026-12-14'};const w=rotWeek(plWeek);
+  const r=await new Promise(res=>info(`<h2>🔁 Rotation A / B</h2><p style="font-size:16px">${R.on?'Active':'Désactivée'} — la semaine du ${frD(R.start)} est la <b>A</b>, puis B, A, B… Chaque semaine à venir se remplit toute seule. Les semaines déjà modifiées à la main ne sont pas touchées.</p><p class="meta">Cette semaine : ${w?'semaine '+w:'avant le début de la rotation'}.</p><div class="row" style="flex-direction:column;align-items:stretch;gap:8px"><button class="btn sec" data-ro="1">Réappliquer A/B à partir de cette semaine (remplace)</button><button class="btn sec" data-ro="2">${R.on?'Désactiver':'Activer'} la rotation</button><button class="btn ghost" data-ro="0">Fermer</button></div>`,
+    ()=>{document.querySelectorAll('[data-ro]').forEach(b=>b.onclick=()=>{closeInfo();res(+b.dataset.ro)});$('#iClose')&&($('#iClose').onclick=()=>{closeInfo();res(0)})}));
+  if(r===1){if(!w)return toast('Cette semaine est avant le début de la rotation');if(!confirm('Remplacer les plannings de cette semaine et des suivantes par les modèles A/B ?'))return;if(!CFG.rot){CFG.rot=R;}const n=rotFill(plWeek);renderPlan();toast('✔ '+n+' semaine(s) mises à jour')}
+  else if(r===2){CFG.rot=R;R.on=R.on?0:1;put('cfg',CFG);if(R.on){const n=rotFill();toast('Rotation activée'+(n?' — '+n+' semaine(s) remplie(s)':''))}else toast('Rotation désactivée');renderPlan()}};
+setTimeout(()=>rotFill(),6000);setInterval(()=>rotFill(),600000);
 $('#plPrev').onclick=()=>{plWeek=addD(plWeek,-7);renderPlan()};
 $('#plNext').onclick=()=>{plWeek=addD(plWeek,7);renderPlan()};
 $('#plEditBtn').onclick=async()=>{if(plEdit){plEdit=false;return renderPoint()}
