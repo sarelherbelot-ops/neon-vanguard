@@ -1016,7 +1016,9 @@ function doneIn(tid,a,b){for(let s=b;s>=a;s=addD(s,-1)){const r=rec(s,tid);if(r)
 const monthBounds=s=>{const d=parse(s);return[ymd(new Date(d.getFullYear(),d.getMonth(),1)),ymd(new Date(d.getFullYear(),d.getMonth()+1,0))]};
 /* ===================== TÂCHES ATTRIBUÉES (hebdo / mensuel) — placées selon le planning ===================== */
 /* qui fait la tâche : choisi dans Réglages, sinon (cuisine) le seul employé au poste cuisine */
-function taskQui(t){if(t.qui)return t.qui==='*'?null:t.qui;if(tz(t)!=='cuisine')return null;const C=(CFG.users||[]).filter(u=>u.role!=='boss'&&u.poste==='cuisine');return C.length===1?C[0].id:null}
+function taskQui(t){const cz=tz(t)==='cuisine',ok=id=>{const u=(CFG.users||[]).find(x=>x.id===id);return !u||((poste(u)==='cuisine'||poste(u)==='chef')===cz)};
+  if(t.qui){if(t.qui==='*')return null;if(String(t.qui)[0]==='@'||ok(t.qui))return t.qui}
+  if(!cz)return null;const C=(CFG.users||[]).filter(u=>u.role!=='boss'&&u.poste==='cuisine');return C.length===1?C[0].id:null}
 function worksOn(uid,d){if(isClosed(d))return false;const p=PLAN[monday(d)]||{};return(parseShift((p[uid]||{})[wd(d)]||'')||[]).length>0}
 function workDays(uid,a,b){const D=[];for(let d=a;d<=b;d=addD(d,1))if(worksOn(uid,d))D.push(d);return D}
 /* ---- rotation salle : tâches de la semaine réparties au hasard entre les employés de salle, les jours où ils font l'ouverture de l'après-midi (début ≥ 16h) ---- */
