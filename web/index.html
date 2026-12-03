@@ -2520,7 +2520,7 @@ function onDuty(u){if(!u||!u.id||u.role==='boss')return false;if(openShift(u.id)
       /* départ déjà pointé pour ce service : plus d'accès jusqu'au prochain service */
       const ws=parse(d).getTime()+(g[0]-DUTY_AV)*60000;const done=[d,addD(d,1)].some(x=>(PTS[x]||[]).some(e=>e.uid===u.id&&e.out&&e.out>=ws));if(!done)return true}}}return false}
 function nextDuty(u){if(!u||!u.id)return null;const n=new Date(),T=todayS(),nm=n.getHours()*60+n.getMinutes();const S=planSegs(u.id,T).filter(g=>g[0]-DUTY_AV>nm);return S.length?S[0][0]-DUTY_AV:null}
-const RO=()=>{if(window.__tabOn&&window.__tabOn())return false;if(!RESTRICT())return false;return true}; // enregistrer : seulement ton téléphone (admin), le téléphone du chef et la tablette
+const RO=()=>{if(window.__tabOn&&window.__tabOn())return false;if(!RESTRICT())return false;const u=(typeof CUR_U==='function'&&CUR_U())||{};return u.role!=='chef'&&!onDuty(u)}; // enregistrer : seulement ton téléphone (admin), le téléphone du chef et la tablette
 /* réservations (tables) et hôtel : seulement la salle (+ responsable et boss). La cuisine peut tout voir mais rien modifier. */
 let VIEWONLY=false,SALLE_UNTIL=0,SALLE_BY=null;
 const salleU=u=>!!u&&(u.role==='admin'||u.role==='boss'||(u.role!=='chef'&&poste(u)==='salle'));
@@ -2537,7 +2537,7 @@ document.addEventListener('click',async e=>{if(e.__salle)return;const sec=e.targ
   if(await salleAuth()){const ev=new MouseEvent('click',{bubbles:true,cancelable:true});ev.__salle=true;act.dispatchEvent(ev)}},true);
 function roModal(){const b=$('#mInfoBody');if(!b)return;b.querySelectorAll('input,select,textarea').forEach(e=>e.disabled=true);b.querySelectorAll('button').forEach(x=>{if(x.id==='iClose'||/Fermer|Annuler|^OK$|Plus tard|🖨/.test(x.textContent.trim()))return;x.style.display='none'});if(!b.querySelector('#roNote'))b.insertAdjacentHTML('afterbegin','<div id="roNote" style="background:#fef3c7;color:#92400e;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-weight:700">📱 Consultation seulement depuis le téléphone</div>')}
 ['click','pointerdown'].forEach(ev=>document.addEventListener(ev,e=>{if(!RO())return;const t=e.target.closest('.task,.tcell,td.tv,[data-pt],[data-mt],[data-ci],[data-cq],[data-fre],[data-room],[data-ht],[data-rs],[data-mf],[data-pf]');if(t&&!t.closest('#mInfo')){e.preventDefault();e.stopPropagation();if(ev==='click'){const v=t.closest('[data-ht]')||t.closest('[data-rs]')||t.closest('[data-room]');if(v&&v.dataset.ht)editHotel(v.dataset.ht);else if(v&&v.dataset.rs)editResa(v.dataset.rs);else if(v&&v.dataset.room)roomClick(v.dataset.room);else toast('📱 Consultation seulement : à faire sur la tablette')}}},true));
-const remoteNoPunch=()=>RO();
+const remoteNoPunch=()=>{if(window.__tabOn&&window.__tabOn())return false;return RESTRICT()};
 /* le chef peut pointer depuis son téléphone (lui seulement), même sans horaire prévu */
 /* salle, à partir de 20h : la clôture de caisse (photo du rapport) est obligatoire pour le dernier en salle ; s'il reste quelqu'un d'autre pointé en salle, il peut la laisser à l'autre ; si elle est déjà faite aujourd'hui, plus rien à faire */
 function salleMust(u,d){const L=PTS[d]||[];if(L.some(e=>e.ferm))return'no';
