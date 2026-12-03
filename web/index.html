@@ -477,6 +477,7 @@ body.readonly #roBar{display:block!important}
       <div class="row" style="margin-top:8px"><label class="grow">Semaine<input type="date" id="rcWeek"></label><button class="btn sec" id="rcSee" style="align-self:flex-end">👁 Voir / imprimer</button><button class="btn ok" id="rcNow" style="align-self:flex-end">📧 Envoyer</button></div></div>
     <div class="card"><h2>💾 Sauvegarde automatique chaque soir</h2><p class="meta" id="bkTxt"></p>
       <div class="row" style="margin-top:8px"><button class="btn sec hidden" id="bkDir">📁 Choisir le dossier sur ce PC</button><span class="grow"></span><button class="btn ok" id="bkNow">💾 Sauvegarder maintenant</button></div></div>
+    <div class="card adm-only"><h2>🤖 Lecture automatique des bons de livraison</h2><p class="meta">Dans Réception, après la photo du bon, une IA (Claude) lit le fournisseur et les kilos de viande et remplit les cases : tu vérifies avant de signer. Il faut internet et une clé API (console.anthropic.com). La clé reste sur cet appareil, elle n'est ni synchronisée ni sauvegardée.</p><div class="row"><input id="aiKey" type="password" class="grow" placeholder="Clé API (sk-ant-…)" autocomplete="off"><button class="btn" id="aiSave">Enregistrer</button><button class="btn ghost" id="aiDel">Effacer</button></div><p class="meta" id="aiSt"></p></div>
     <div class="card"><h2>🗂 Sauvegarde hebdomadaire des contrôles HACCP</h2><p class="meta">Fiches de nettoyage salle et cuisine, températures et réception des marchandises : un fichier par semaine, enregistré dans <b>Téléchargements/Restaurant/Sauvegardes</b> du téléphone (s'ouvre dans le navigateur, imprimable).</p>
       <label class="row" style="gap:8px;margin:6px 0;font-size:16px"><input type="checkbox" id="hcAuto" style="width:22px;height:22px;margin:0"> <span>Sauvegarde <b>automatique chaque semaine</b> sur cet appareil (le lundi)</span></label>
       <p class="meta" id="hcTxt"></p>
@@ -1069,15 +1070,30 @@ function bindRecep(root,mo){const n=root.querySelector('#rcNew');if(n)n.onclick=
   const c=root.querySelector('#rcCtrl');if(c)c.onclick=async()=>{const w=wObj('rc-'+mo);
     if(w.ctrl){if(!await askAuth('Annuler le visa du mois',['admin']))return;delete w.ctrl;saveWeek('rc-'+mo);return refresh()}
     openSign({titre:'Visa réception des marchandises — '+mo,sub:'Responsable cuisine / hygiène',roles:['chef'],done:v=>{w.ctrl=v;saveWeek('rc-'+mo);refresh();toast('Mois visé ✔')}})}}
+/* ---- lecture du bon de livraison par IA (clé API stockée sur cet appareil seulement) ---- */
+const aiKey=()=>localStorage.getItem('pn_aikey')||'';
+async function aiBL(img){const key=aiKey();if(!key)return null;const m=/^data:(image\/[a-z+]+);base64,(.+)$/.exec(img||'');if(!m)return null;
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),45000);
+  try{const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:300,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:m[1],data:m[2]}},{type:'text',text:'Voici la photo d\'un bon de livraison d\'un restaurant. Réponds UNIQUEMENT par un JSON : {"fournisseur":"nom de l\'entreprise qui livre (en-tête du bon) ou null","viande_kg":nombre total de kilos de viande, volaille ou charcuterie livrés ou null si absent ou illisible}. N\'invente rien : mets null si tu n\'es pas sûr.'}]}]})});
+    if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json(),t=(j.content&&j.content[0]&&j.content[0].text)||'',mm=/\{[\s\S]*\}/.exec(t);if(!mm)return null;const o=JSON.parse(mm[0]);
+    return{four:typeof o.fournisseur==='string'?o.fournisseur.trim():'',kg:typeof o.viande_kg==='number'&&o.viande_kg>=0?o.viande_kg:null}}finally{clearTimeout(tm)}}
+(()=>{const k=$('#aiKey'),st=$('#aiSt');if(!k)return;const show=()=>{st.textContent=aiKey()?'✔ Clé enregistrée sur cet appareil.':'Aucune clé : la lecture automatique est désactivée.'};show();
+  $('#aiSave').onclick=()=>{const v=k.value.trim();if(!/^sk-ant-/.test(v))return toast('Clé invalide (elle commence par sk-ant-)');localStorage.setItem('pn_aikey',v);k.value='';show();toast('Clé enregistrée ✔')};
+  $('#aiDel').onclick=()=>{localStorage.removeItem('pn_aikey');k.value='';show();toast('Clé effacée')}})();
 function newRecep(mo,st){st=st||{};const s=curDay.slice(0,7)===mo?curDay:todayS();
   info(`<h2>📦 Nouvelle réception — ${longD(s)}</h2>
-    <label>Quantité de viande (kg)<input id="rKg" inputmode="decimal" placeholder="ex : 12,5" value="${esc(st.kg||'')}" style="font-size:22px"></label>
+    <label>Fournisseur<input id="rFo" list="rcFour2" value="${esc(st.four||'')}"></label><datalist id="rcFour2">${[...new Set(Object.values(RCP).flat().map(x=>x.four).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    <label>Quantité de viande (kg)<input id="rKg" inputmode="decimal" placeholder="ex : 12,5" value="${esc(st.kg||'')}" style="font-size:22px"></label>${st.ai?'<div class="meta" style="color:#7c3aed">🤖 Rempli automatiquement depuis la photo : vérifie avant de signer.</div>':''}
     <div style="margin:10px 0"><button class="btn sec" id="rPh" style="width:100%">📸 ${st.img?'Reprendre':'Prendre'} le bon de livraison en photo</button>${st.img?`<img src="${st.img}" style="width:100%;max-height:220px;object-fit:contain;border-radius:8px;margin-top:8px;background:#f3f4f6"><div class="meta" style="text-align:center">✔ Photo jointe automatiquement</div>`:'<div class="meta">La photo est jointe toute seule à la réception.</div>'}</div>
     <div class="row" style="margin-top:12px"><span class="grow"></span><button class="btn ghost" id="iClose">Annuler</button><button class="btn ok" id="rOk">Suivant : signer ✍️</button></div>`,
-  ()=>{const kg=()=>($('#rKg').value||'').trim();
-    $('#rPh').onclick=async()=>{const k=kg();closeInfo();const u=(typeof CUR_U==='function'&&CUR_U())||{};const img=await takePhoto(u.nom||'','📦 Bon de livraison','Poser le bon de livraison à plat, bien éclairé, et cadrer toute la page.');newRecep(mo,{kg:k,img:img||st.img})};
+  ()=>{const kg=()=>($('#rKg').value||'').trim(),fo=()=>($('#rFo').value||'').trim();
+    $('#rPh').onclick=async()=>{const k=kg(),f=fo();closeInfo();const u=(typeof CUR_U==='function'&&CUR_U())||{};const img=await takePhoto(u.nom||'','📦 Bon de livraison','Poser le bon de livraison à plat, bien éclairé, et cadrer toute la page.');
+      const n={kg:k,four:f,img:img||st.img};
+      if(img&&aiKey()){toast('🤖 Lecture du bon…');try{const r=await aiBL(img);if(r){if(r.kg!=null)n.kg=String(r.kg).replace('.',',');if(r.four)n.four=r.four;n.ai=1;if(r.kg==null&&!r.four)toast('Bon illisible : remplis à la main');else toast('✔ Lu : vérifie les cases')}else toast('Lecture impossible : remplis à la main')}catch(e){toast('Lecture impossible (internet ?) : remplis à la main')}}
+      newRecep(mo,n)};
     $('#rOk').onclick=async()=>{const k=parseFloat(kg().replace(',','.'));if(isNaN(k)||k<0)return toast('Indique la quantité de viande (kg)');
-      const e={id:'r'+Date.now().toString(36),ts:Date.now(),date:s,four:'',bl:'',cat:'Viandes fraîches',prod:'',tc:null,tcam:null,prop:true,emb:true,dlc:true,conf:true,act:'',kg:k,simple:1};
+      const e={id:'r'+Date.now().toString(36),ts:Date.now(),date:s,four:fo(),bl:'',cat:'Viandes fraîches',prod:'',tc:null,tcam:null,prop:true,emb:true,dlc:true,conf:true,act:'',kg:k,simple:1};
       if(st.img){const pid='rp'+Date.now().toString(36);await photoPut(pid,st.img);e.photo=pid}
       closeInfo();openSign({titre:'📦 Réception — '+String(k).replace('.',',')+' kg de viande',sub:longD(s),done:sg=>{Object.assign(e,{emp:sg.emp,uid:sg.uid,sig:sg.sig});
         const kk=s.slice(0,7);(RCP[kk]=RCP[kk]||[]).push(e);saveRc(kk);refresh();toast('Réception enregistrée ✔')}})}})}
