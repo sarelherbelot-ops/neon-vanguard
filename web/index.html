@@ -1562,7 +1562,7 @@ $('#chBg').onclick=bgSetup;
 function msgAll(){const L=[];for(const mo in MSG)for(const m of MSG[mo]||[])L.push(m);return L.sort((a,b)=>a.ts-b.ts)}
 const chSeen=()=>+(localStorage.getItem('pn_chSeen')||0);
 function chMyName(){if(MAIN()){const a=(CFG.users||[]).find(u=>u.role==='admin');return a?a.nom:'Responsable'}return localStorage.getItem('pn_chFrom')||''}
-const CH_CH=[['disc','💬 Discussion',0],['ev','📅 Événements',1],['cons','📌 Consignes',1],['fic','📎 Photos & fichiers',0]];
+const CH_CH=[['disc','💬 Discussion',0],['plan','🗓 Planning',0],['ev','📅 Événements',0],['cons','📌 Consignes',0],['fic','📎 Photos & fichiers',0]];
 let chCur=localStorage.getItem('pn_chCh')||'disc',chAtt=null;
 const chOf=m=>m.ch||'disc';
 const chSeenC=c=>+(localStorage.getItem('pn_chS_'+c)||chSeen());
@@ -1585,7 +1585,7 @@ function renderChat(){bgWarn();if(!CH_CH.find(x=>x[0]===chCur))chCur='disc';{con
   const L=msgAll().filter(m=>chOf(m)===chCur&&m.ts>Date.now()-60*864e5),box=$('#chList');
   const sel=$('#chFrom'),names=[...new Set((CFG.users||[]).map(u=>u.nom))];
   const can=chCan(chCur);$('#chComp').classList.toggle('hidden',!can);$('#chRO').classList.toggle('hidden',can);
-  $('#chPlus').classList.toggle('hidden',chCur==='cons'&&false);$('#chTxt').placeholder=chCur==='cons'?'Écris une consigne pour toute l\'équipe…':chCur==='ev'?'Écris une info, ou ＋ pour créer un événement…':'Écris ton message, ou tape / pour une commande…';
+  $('#chPlus').classList.toggle('hidden',chCur==='cons'&&false);$('#chTxt').placeholder=chCur==='plan'?'Changement de planning : qui, quel jour, quelles heures…':chCur==='cons'?'Écris une consigne pour toute l\'équipe…':chCur==='ev'?'Écris une info, ou ＋ pour créer un événement…':'Écris ton message, ou tape / pour une commande…';
   $('#chWho').classList.toggle('hidden',MAIN());if(MAIN()){sel.innerHTML=`<option>${esc(chMyName())}</option>`;sel.disabled=true;$('#chMe').textContent='Téléphone principal'}
   else{const cur=chMyName();sel.innerHTML='<option value="">Qui écrit ?</option>'+names.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');sel.disabled=false;$('#chMe').textContent=''}
   let last='';box.innerHTML=L.length?L.map(m=>{const d=ymd(new Date(m.ts)),sep=d!==last?`<div style="text-align:center;margin:12px 0 4px" class="meta">— ${longD(d)} —</div>`:'';last=d;return sep+chMsgHTML(m)}).join('')
@@ -1610,7 +1610,7 @@ function chEventForm(){info(`<h2>📅 Nouvel événement</h2><label>Titre</label
 $('#chPlus').onclick=()=>{info(`<h2>＋ Joindre</h2><div style="display:flex;flex-direction:column;gap:10px">
   <button class="btn" id="cpPh" style="font-size:18px;padding:14px">📷 Prendre une photo</button>
   <button class="btn" id="cpFi" style="font-size:18px;padding:14px">📎 Photo ou fichier de l'appareil</button>
-  ${MAIN()?'<button class="btn" id="cpEv" style="font-size:18px;padding:14px">📅 Créer un événement</button><button class="btn" id="cpCo" style="font-size:18px;padding:14px">📌 Écrire une consigne</button>':''}
+  ${true?'<button class="btn" id="cpEv" style="font-size:18px;padding:14px">📅 Créer un événement</button><button class="btn" id="cpCo" style="font-size:18px;padding:14px">📌 Écrire une consigne</button>':''}
   <button class="btn ghost" id="iClose">Annuler</button></div>`,()=>{
   $('#cpPh').onclick=async()=>{closeInfo();const img=await takePhoto(chMyName()||'','📷 Photo pour le message','Cadre ce que tu veux envoyer.');if(!img)return;chAtt={img:1,name:'photo_'+ymd(new Date())+'_'+hhmm(Date.now()).replace('h','')+'.jpg',mime:'image/jpeg',size:Math.round(img.length*.75),data:img};chAttBar()};
   $('#cpFi').onclick=()=>{closeInfo();chPickFile()};
