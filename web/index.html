@@ -4171,24 +4171,51 @@ function chefPunch(){const C=chefs();if(!C.length)return toast('Aucun chef avec 
  info(`<h2>⏱ Pointage chef</h2><div class="row" style="flex-wrap:wrap;gap:8px">${C.map(u=>`<button class="btn ok" data-cp="${u.id}">${E(u.nom)}</button>`).join('')}</div><div class="row" style="margin-top:10px"><span class="grow"></span><button class="btn" id="iClose">Annuler</button></div>`,()=>document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{closeInfo();punch(b.dataset.cp)}))}
 function drawPill(){const on=active();if(!on){if(pill){pill.remove();pill=null}return}
  if(!pill){pill=document.createElement('div');pill.id='sesPill';document.body.appendChild(pill)}
- const u=window.__sesU(),html=(cuisos().length?'<button class="cf" id="spCu">⏱ Pointage '+(cuisos().length===1?E(cuisos()[0].nom):'cuisine')+'</button>':'')+(chefs().length?'<button class="cf" id="spCf">⏱ Pointage chef</button>':'')+(u?`<button class="me" id="spMe">🟢 ${E(u.nom)} · 🔒 Verrouiller</button>`:'');
- if(pill.dataset.h!==html){pill.dataset.h=html;pill.innerHTML=html;const a=document.getElementById('spCf');if(a)a.onclick=chefPunch;const c2=document.getElementById('spCu');if(c2)c2.onclick=cuisPunch;const b=document.getElementById('spMe');if(b)b.onclick=()=>lockNow()}}
+ const u=window.__sesU(),html=(cuisos().length?'<button class="cf" id="spCu">⏱ Pointage '+(cuisos().length===1?E(cuisos()[0].nom):'cuisine')+'</button>':'')+(chefs().length?'<button class="cf" id="spCf">⏱ Pointage chef</button>':'')+(u&&openShift(u.id)&&u.role!=='chef'?'<button class="me" id="spEnd" style="background:#c2410c">⏹ Terminer mon service</button>':'')+(u?`<button class="me" id="spMe">🟢 ${E(u.nom)} · 🔒 Verrouiller</button>`:'');
+ if(pill.dataset.h!==html){pill.dataset.h=html;pill.innerHTML=html;const a=document.getElementById('spCf');if(a)a.onclick=chefPunch;const c2=document.getElementById('spCu');if(c2)c2.onclick=cuisPunch;const b=document.getElementById('spMe');if(b)b.onclick=()=>lockNow();const e2=document.getElementById('spEnd');if(e2)e2.onclick=()=>punch(u.id)}}
 function lockUI(msg){if(!active())return;if(ov)ov.remove();ov=document.createElement('div');ov.id='lockScr';const lg=(document.getElementById('hdLogo')||{}).src||'';let sel=null;
  const d=new Date();
  ov.innerHTML=`<div class="lg" style="background-image:url('${lg}')"></div><div class="in"><div class="nm">${E((CFG.nom||'LA CROIX VERTE').toUpperCase())}</div><div class="ck">${p2(d.getHours())}:${p2(d.getMinutes())}</div><div class="q">🔒 Tablette verrouillée · Qui es-tu ?</div>
-  ${msg?`<div class="msg">${E(msg)}</div>`:''}<div>${usable().map(u=>`<span class="ch" data-u="${u.id}">${E(u.nom)}</span>`).join('')}</div>
+  ${msg?`<div class="msg">${E(msg)}</div>`:''}<div>${usable().map(u=>`<span class="ch${blocked(u)?' bl':''}" data-u="${u.id}">${E(u.nom)}${blocked(u)?' 🔒':''}</span>`).join('')}</div>
   <div class="pw hidden" id="lkPw"><div style="margin-bottom:8px;color:#a9bdb0" id="lkWho"></div><input type="password" id="lkIn" autocomplete="off" placeholder="Mot de passe"><br><button class="go" id="lkGo">Ouvrir</button><div class="er" id="lkEr"></div></div></div>`;
  document.body.appendChild(ov);const tk=setInterval(()=>{if(!ov||!ov.isConnected)return clearInterval(tk);const x=new Date(),c=ov.querySelector('.ck');if(c)c.textContent=p2(x.getHours())+':'+p2(x.getMinutes())},10000);
- ov.querySelectorAll('.ch').forEach(c=>c.onclick=()=>{sel=usable().find(u=>u.id===c.dataset.u);ov.querySelectorAll('.ch').forEach(z=>z.classList.toggle('on',z===c));$('#lkPw').classList.remove('hidden');$('#lkWho').textContent='Mot de passe de '+sel.nom;$('#lkEr').textContent='';$('#lkIn').value='';setTimeout(()=>{const z=$('#lkIn');if(z)z.focus()},50)});
- const go=async()=>{if(!sel)return;const pw=$('#lkIn').value;if(!pw)return;let ok=false;try{ok=await checkPwd(sel,pw)}catch(e){}
+ ov.querySelectorAll('.ch').forEach(c=>c.onclick=()=>{sel=usable().find(u=>u.id===c.dataset.u);ov.querySelectorAll('.ch').forEach(z=>z.classList.toggle('on',z===c));$('#lkPw').classList.remove('hidden');$('#lkWho').textContent=blocked(sel)?(manual(sel)?'🔒 Session verrouillée'+(sel.role==='admin'?' : mot de passe pour ouvrir quand même :':' par l\'administrateur.'):'🔒 Session bloquée : ton service est terminé (planning). Ouvre-la avec ton mot de passe pour pointer ton départ :'):'Mot de passe de '+sel.nom;$('#lkEr').textContent='';$('#lkIn').value='';setTimeout(()=>{const z=$('#lkIn');if(z)z.focus()},50)});
+ const go=async()=>{if(!sel)return;const pw=$('#lkIn').value;if(!pw)return;if(blocked(sel)&&sel.role!=='admin'){$('#lkEr').textContent='Session verrouillée par l\'administrateur';return}let ok=false;try{ok=await checkPwd(sel,pw)}catch(e){}
   if(!ok){$('#lkEr').textContent='Mot de passe incorrect';$('#lkIn').value='';return}
-  SES={uid:sel.id,ts:Date.now()};saveS();if(!snapOk)snapAll();logAdd([['🔓','Connexion']]);ov.remove();ov=null;drawPill();window.__nk='jour';try{applyRestrict();show('jour');refresh()}catch(e){}toast('Bonjour '+sel.nom)};
+  const wasBl=blocked(sel);if(wasBl){localStorage.setItem('pn_blkOv',JSON.stringify({uid:sel.id,until:Date.now()+60*60000}))}SES={uid:sel.id,ts:Date.now()};saveS();if(!snapOk)snapAll();logAdd([[wasBl?'⚠':'🔓',wasBl?'Ouverture exceptionnelle malgré le planning':'Connexion']]);ov.remove();ov=null;drawPill();window.__nk='jour';try{applyRestrict();show('jour');refresh()}catch(e){}toast('Bonjour '+sel.nom);autoArrive(sel)};
  $('#lkGo').onclick=go;$('#lkIn').onkeydown=e=>{if(e.key==='Enter')go()};drawPill()}
 function lockNow(msg){if(!active())return;if(SES){try{logAdd([['🔒','Verrouillage'+(msg?' (départ pointé)':'')]])}catch(e){}}SES=null;saveS();
  try{closeInfo()}catch(e){}const ma=document.getElementById('mAuth');if(ma)ma.classList.add('hidden');lockUI(msg);try{applyRestrict()}catch(e){}}
 window.__lockNow=lockNow;
+/* ---------- planning : relève automatique, session bloquée, arrivée au mot de passe ---------- */
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const others=u=>(CFG.users||[]).filter(x=>x.id!==u.id&&x.role==='emp'&&poste(x)==='salle');
+const planned=(u,m,pre)=>planSegs(u.id,todayS()).some(g=>m>=g[0]-(pre||0)&&m<g[1]);
+const relayActive=o=>others(o).some(x=>planned(x,nowMin(),0));
+const ovOk=uid=>{try{const q=JSON.parse(localStorage.getItem('pn_blkOv')||'null');return !!(q&&q.uid===uid&&q.until>Date.now())}catch(e){return false}};
+const manual=u=>!!(u&&CFG.sesLock&&CFG.sesLock[u.id]);
+const blocked=u=>{try{if(!u||!TAB())return false;if(manual(u)&&!(u.role==='admin'&&ovOk(u.id)))return true;return !!(u.role==='admin'&&!ovOk(u.id)&&relayActive(u)&&!planned(u,nowMin(),0))}catch(e){return false}};
+window.__blocked=blocked;
+const logAs=(u,rows)=>{try{const mo=todayS().slice(0,7),L=LGS[mo]=LGS[mo]||[];rows.forEach(r=>L.push({id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),ts:Date.now(),uid:u.id,nom:u.nom,dv:DEVNAME(),i:r[0],x:r[1]}));put('lg:'+mo,L)}catch(e){}};
+const bst=document.createElement('style');bst.textContent='#lockScr .ch.bl{opacity:.45;text-decoration:line-through}';document.head.appendChild(bst);
+function autoDepart(){try{if(!TAB()||!CFG||!CFG.users)return;const T=todayS();
+ for(const o of (CFG.users||[]).filter(u=>u.role==='admin')){const sh=openShift(o.id);if(!sh||sh.d!==T||!relayActive(o))continue;
+  const S=planSegs(o.id,T),pe=S.length?S[S.length-1][1]:null;if(pe!=null&&pe>nowMin())continue;
+  let out=r5(pe!=null?parse(T).getTime()+pe*60000:Date.now());if(out<=sh.e.in)out=r5(Date.now());
+  sh.e.out=out;sh.e.repas=true;sh.e.repasType='emporter';sh.e.auto=true;sh.e.edit='départ automatique selon le planning (relève)';
+  try{suppMark(sh.d,sh.e)}catch(e){}savePts(T);try{renderPoint()}catch(e){}
+  logAs(o,[['⏹','Départ pointé automatiquement (planning) à '+hhmm(out)]]);
+  if(SES&&SES.uid===o.id)lockNow('⏹ Service terminé selon le planning — départ pointé à '+hhmm(out));else toast('⏹ '+o.nom+' : départ pointé à '+hhmm(out)+' (planning)')}}catch(e){}}
+/* départ automatique désactivé : la session se bloque, mais c'est la personne qui revient pointer son départ */
+setInterval(()=>{try{if(active()&&SES){const u=userById(SES.uid);if(u&&blocked(u)){logAs(u,[['🔒','Session bloquée selon le planning']]);lockNow('🔒 Session bloquée : ton service est terminé (planning)')}}}catch(e){}},5000);
+function autoArrive(u){try{if(!TAB()||!u||u.role!=='emp'||poste(u)!=='salle'||openShift(u.id))return;const d=todayS();
+ const go=()=>{const nm=nowMin(),sg=planSegs(u.id,d).find(g=>nm>=g[0]-15&&nm<g[1]);/* en avance : l'arrivée est notée à l'heure du planning (ou à l'heure autorisée) */const tIn=r5(sg&&nm<sg[0]?parse(d).getTime()+sg[0]*60000:Date.now()),ne={id:'p'+tIn.toString(36),uid:u.id,nom:u.nom,in:tIn};(PTS[d]=PTS[d]||[]).push(ne);savePts(d);try{renderPoint()}catch(e){}
+  try{if(myLeft(u.id,d).length)setTimeout(()=>myTasksPopup(u,d,true),900)}catch(e){}
+  const li=lateInfo(d,ne);toast('✔ Arrivée pointée à '+hms(tIn)+(tIn>Date.now()+60000?' (début de ton planning)':'')+(li&&li.late!=null?(li.late>0?' — RETARD '+mins(li.late):' — à l\'heure'):''));logAs(u,[['⏱','Arrivée pointée avec le mot de passe']])};
+ if(planned(u,nowMin(),15))return go();
+ info(`<h2>Bonjour ${E(u.nom)}</h2><p style="font-size:18px">Tu n'es pas au planning à cette heure. Pointer ton arrivée maintenant ?</p><div class="row" style="margin-top:14px"><button class="btn ghost" id="aaNo" style="flex:1">Non, je consulte</button><button class="btn ok" id="aaYes" style="flex:1">Oui, pointer</button></div>`,()=>{$('#aaNo').onclick=closeInfo;$('#aaYes').onclick=()=>{closeInfo();go()}})}catch(e){}}
 /* départ pointé => verrouillage ; le chef qui pointe ne ferme pas la session d'un autre */
-const _p=window.punch;window.punch=async function(uid){const had=!!openShift(uid);const r=await _p.apply(this,arguments);
+const _p=window.punch;window.punch=async function(uid){try{if(active()&&SES){const me=userById(SES.uid),t=userById(uid);if(me&&t&&t.id!==me.id&&t.role!=='chef'&&poste(t)!=='cuisine')return toast('Chaque personne pointe dans sa propre session (sauf le chef et la cuisine)')}}catch(e){}const had=!!openShift(uid);const r=await _p.apply(this,arguments);
  try{if(active()&&had&&!openShift(uid)){const u=userById(uid),mine=!SES||SES.uid===uid,chef=u&&u.role==='chef';if(mine||!chef)setTimeout(()=>lockNow('👋 Bonne journée '+(u?u.nom:'')+' — départ pointé à '+hhmm(Date.now())),700)}}catch(e){}return r};
 /* démarrage + surveillance */
 setInterval(()=>{try{if(!CFG||!CFG.users)return;if(!snapOk&&(active()||remoteActor()))snapAll();
@@ -4197,9 +4224,13 @@ setInterval(()=>{try{if(!CFG||!CFG.users)return;if(!snapOk&&(active()||remoteAct
 function inject(){const p=document.getElementById('v-params');if(!p||document.getElementById('tabCfg'))return;const c=document.createElement('div');c.className='card';c.id='tabCfg';
  c.innerHTML=`<h2>🔐 Connexion sur la tablette</h2><p class="meta">À activer seulement sur la tablette du restaurant : chacun se connecte avec son mot de passe, la tablette se verrouille dès qu'il pointe son départ, et les actions de chacun sont notées.</p>
   <label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="tabOn" style="width:auto;transform:scale(1.3)" ${TAB()?'checked':''}> Cet appareil est la tablette du restaurant</label>
-  <div class="row" style="margin-top:10px"><button class="btn sec" id="lgOpen">🕵 Historique des actions</button></div>`;
+  <div style="margin-top:12px"><b>Verrouiller la session de…</b><p class="meta" style="margin:2px 0 6px">Une personne verrouillée ne peut plus ouvrir sa session sur la tablette, jusqu'à ce que tu la déverrouilles ici.</p><div id="lkPpl" style="display:flex;flex-wrap:wrap;gap:8px"></div></div>
+  <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn ok" id="ssAdd">➕ Ajouter une session</button><button class="btn sec" id="lgOpen">🕵 Historique des actions</button></div>`;
+ const drawLk=()=>{const h=document.getElementById('lkPpl');if(!h)return;h.innerHTML=usable().map(u=>`<button class="btn ${manual(u)?'':'sec'}" data-lk="${u.id}" style="${manual(u)?'background:#c2410c;color:#fff':''}">${manual(u)?'🔒':'🔓'} ${E(u.nom)}</button>`).join('')||'<span class="meta">Aucune personne avec un mot de passe.</span>';
+  h.querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>{CFG.sesLock=CFG.sesLock||{};const id=b.dataset.lk;if(CFG.sesLock[id])delete CFG.sesLock[id];else CFG.sesLock[id]=1;try{put('cfg',CFG)}catch(e){}drawLk()})};drawLk();
  const ref=document.getElementById('veilleCfg')||document.getElementById('sonOn')&&document.getElementById('sonOn').closest('.card');if(ref&&ref.parentNode)ref.parentNode.insertBefore(c,ref.nextSibling);else p.appendChild(c);
- document.getElementById('lgOpen').onclick=openLog;
+ document.getElementById('ssAdd').onclick=()=>{NORO=true;info(`<h2>➕ Nouvelle session</h2><label>Prénom</label><input id="ssNom" placeholder="ex. Marie" autocomplete="off"><label>Poste</label><select id="ssPo"><option value="salle">🍽 Salle</option><option value="cuisine">👨‍🍳 Cuisine</option><option value="chef">👨‍🍳 Chef</option></select><label>Mot de passe (4 caractères minimum)</label><input id="ssPw" type="text" autocomplete="off"><div class="row" style="margin-top:10px"><button class="btn" id="ssNo">Annuler</button><span class="grow"></span><button class="btn ok" id="ssOk">Créer la session</button></div>`,()=>{setTimeout(()=>{NORO=false},0);const g=id=>document.getElementById(id);g('ssNo').onclick=closeInfo;g('ssOk').onclick=async()=>{const nom=g('ssNom').value.trim(),po=g('ssPo').value,pw=g('ssPw').value;if(!nom)return toast('Écris un prénom');if(pw.length<4)return toast('Mot de passe : 4 caractères minimum');if((CFG.users||[]).some(x=>(x.nom||'').toLowerCase()===nom.toLowerCase()))return toast('Ce prénom existe déjà');const u={id:'u'+Date.now().toString(36),nom,role:po==='chef'?'chef':'emp',poste:po==='cuisine'?'cuisine':'salle'};if(po==='salle')u.salle=true;await setPwd(u,pw);CFG.users=(CFG.users||[]).concat([u]);put('cfg',CFG);try{applyCfg()}catch(e){}closeInfo();toast('✔ Session de '+nom+' créée');drawLk()}})};
+ document.getElementById('lgOpen').onclick=openLog;try{drawLk()}catch(e){}
  document.getElementById('tabOn').onchange=e=>{if(e.target.checked){if(!usable().length){e.target.checked=false;return toast('Il faut au moins une personne avec un mot de passe')}
    const me=CUR_U();localStorage.setItem('pn_tab','1');SES=me&&me.id?{uid:me.id,ts:Date.now()}:null;saveS();snapAll();drawPill();toast('Connexion tablette activée')}
   else{localStorage.removeItem('pn_tab');SES=null;saveS();if(ov){ov.remove();ov=null}drawPill();toast('Connexion tablette désactivée')}}}
