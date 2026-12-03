@@ -421,6 +421,9 @@ section>h2,section>.row>h2,section>.row>.big{font-family:Georgia,'Times New Roma
 .td-r b{flex:none;color:#b8923f;min-width:62px}
 .td-empty{color:#7a877f;padding:6px 0}
 @media (max-width:640px){.td-hero img{display:none}.td-sync .td-pill{display:none}.td-t .w{display:none}.td-t .n{font-size:16px}.td-card{padding:16px}}
+/* réservations : ajout rapide */
+#v-resa #rsNew{order:-1;font-size:18px;padding:14px 24px;min-height:52px;border-radius:16px;box-shadow:0 8px 20px rgba(23,101,63,.3)}
+@media (max-width:640px){#v-resa #rsNew{flex:1 1 100%}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -3763,7 +3766,7 @@ const grp=(k,name,items)=>{const g=document.createElement('div');g.className='ng
  const sub=document.createElement('div');sub.className='nsub';items.forEach(b=>sub.appendChild(b));g.appendChild(h);g.appendChild(sub);return g};
 const sp=document.createElement('div');sp.className='nsp';
 if(R.cmd)R.cmd.style.display='none';
-const order=[R.jour,R.point,grp('equipe','Équipe',[R.semaine,R.cal,R.chat]),grp('salle','Salle',[V.sz,R.resa,R.pdj,V.cs,R.stock,R.avis]),grp('cuisine','Cuisine',[V.cz,R.temp,V.rz,V.cc]),R.hotel,sp,R.instr,R.params,R.cmd];
+const order=[R.jour,R.point,R.resa,grp('equipe','Équipe',[R.semaine,R.cal,R.chat]),grp('salle','Salle',[V.sz,R.pdj,V.cs,R.stock,R.avis]),grp('cuisine','Cuisine',[V.cz,R.temp,V.rz,V.cc]),R.hotel,sp,R.instr,R.params,R.cmd];
 order.forEach(x=>{if(x)nav.appendChild(x)});
 R.semaine.textContent=R.semaine.textContent.replace(/^.*$/,'Tâches de la semaine');
 const names={semaine:'Tâches de la semaine',stock:'Stock',hotel:'Hôtel'};
