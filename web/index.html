@@ -3795,21 +3795,21 @@ scan(document);let t=null;new MutationObserver(()=>{clearTimeout(t);t=setTimeout
 const nav=document.querySelector('nav');if(!nav)return;
 const R={};nav.querySelectorAll('button[data-v]').forEach(b=>R[b.dataset.v]=b);
 const virt=(t,label)=>{const b=document.createElement('button');b.dataset.t=t;b.textContent=label;return b};
-const V={cz:virt('cz','Nettoyage cuisine'),sz:virt('sz','Nettoyage salle'),rz:virt('rz','Réception'),cc:virt('cc','Commande cuisine'),cs:virt('cs','Commande salle')};
+const V={cz:virt('cz','Nettoyage cuisine'),sz:virt('sz','Nettoyage salle'),rz:virt('rz','Réception'),cc:virt('cc','Commande cuisine'),dl:virt('dl','Étiquettes DLC'),cs:virt('cs','Commande salle')};
 const ICON={equipe:'<circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0 1 14 0M16 4.5a3.5 3.5 0 0 1 0 7M22 21a6 6 0 0 0-4-5.6"/>',salle:'<path d="M3 13h18a9 9 0 0 0-18 0zM2 17h20M12 4V3"/>',cuisine:'<path d="M6 13.9V20h12v-6.1M6 14a4 4 0 1 1 1.5-7.7 4.5 4.5 0 0 1 9 0A4 4 0 1 1 18 14M6 17h12"/>'};
 const grp=(k,name,items)=>{const g=document.createElement('div');g.className='ngrp';g.dataset.g=k;const h=document.createElement('button');h.className='ngh';h.dataset.gh=k;
  h.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+ICON[k]+'</svg><span>'+name+'</span><span class="chv">▶</span>';
  const sub=document.createElement('div');sub.className='nsub';items.forEach(b=>sub.appendChild(b));g.appendChild(h);g.appendChild(sub);return g};
 const sp=document.createElement('div');sp.className='nsp';
 if(R.cmd)R.cmd.style.display='none';
-const order=[R.jour,R.point,R.resa,grp('equipe','Équipe',[R.semaine,R.cal,R.chat]),grp('salle','Salle',[V.sz,R.pdj,V.cs,R.stock,R.avis]),grp('cuisine','Cuisine',[V.cz,R.temp,V.rz,V.cc]),R.hotel,sp,R.instr,R.params,R.cmd];
+const order=[R.jour,R.point,R.resa,grp('equipe','Équipe',[R.semaine,R.cal,R.chat]),grp('salle','Salle',[V.sz,R.pdj,V.cs,R.stock,R.avis]),grp('cuisine','Cuisine',[V.cz,R.temp,V.rz,V.cc,V.dl]),R.hotel,sp,R.instr,R.params,R.cmd];
 order.forEach(x=>{if(x)nav.appendChild(x)});
 R.semaine.textContent=R.semaine.textContent.replace(/^.*$/,'Tâches de la semaine');
 const names={semaine:'Tâches de la semaine',stock:'Stock',hotel:'Hôtel'};
 /* libellés des sous-éléments sans icône d'origine */
 R.chat.childNodes.forEach(n=>{});
 window.applyNav=()=>{};
-const GO={cz:()=>{ZONE='cuisine';show('jour')},sz:()=>{ZONE='salle';show('jour')},rz:()=>{ZONE='recep';show('jour')},cc:()=>{cmZone='cuisine';show('cmd')},cs:()=>{cmZone='salle';show('cmd')}};
+const GO={cz:()=>{ZONE='cuisine';show('jour')},sz:()=>{ZONE='salle';show('jour')},rz:()=>{ZONE='recep';show('jour')},cc:()=>{cmZone='cuisine';show('cmd')},dl:()=>{show('jour')},cs:()=>{cmZone='salle';show('cmd')}};
 Object.keys(V).forEach(k=>V[k].onclick=()=>{window.__nk=k;GO[k]()});
 nav.querySelectorAll('button[data-v]').forEach(b=>b.addEventListener('click',()=>{window.__nk=b.dataset.v},true));
 nav.querySelectorAll('.ngh').forEach(h=>h.onclick=()=>{const g=h.parentElement;const was=g.classList.contains('open');nav.querySelectorAll('.ngrp').forEach(x=>x.classList.remove('open'));if(!was){g.classList.add('open');const f=g.querySelector('.nsub button');if(f)f.click()}});
@@ -4005,11 +4005,11 @@ function dlcModal(i){const p=dl()[i],T=todayS(),me=(typeof chMyName==='function'
   <label class="meta">Étiquettes<br><span class="row" style="gap:8px"><button class="btn sec sm" id="dlM">−</button><b id="dlNb" style="min-width:24px;text-align:center"></b><button class="btn sec sm" id="dlP">+</button></span></label></div>
   <div class="row" style="margin-top:14px"><button class="btn ok" id="dlPr">🖨 Imprimer</button><button class="btn danger sm" id="dlDel">Supprimer</button><span class="grow"></span><button class="btn" id="iClose">Fermer</button></div>`,
  ()=>{draw();$('#dlJ2').oninput=$('#dlWho').oninput=draw;$('#dlM').onclick=()=>{n=Math.max(1,n-1);draw()};$('#dlP').onclick=()=>{n=Math.min(24,n+1);draw()};
-  $('#dlDel').onclick=()=>{CFG.dlc.splice(i,1);save();closeInfo();decorate(true)};
+  $('#dlDel').onclick=()=>{CFG.dlc.splice(i,1);save();closeInfo();redrawD()};
   $('#dlPr').onclick=()=>{const j=Math.max(1,+$('#dlJ2').value||p.j);if(j!==p.j){p.j=j;save()}const L=labelHTML(p.n,T,$('#dlWho').value.trim(),j);closeInfo();
-   $('#printArea').innerHTML='<style>@page{size:A4;margin:8mm}</style><div id="dlcSheet">'+Array(n).fill(L).join('')+'</div>';outDoc('Étiquettes '+p.n,0);decorate(true)}})}
+   $('#printArea').innerHTML='<style>@page{size:A4;margin:8mm}</style><div id="dlcSheet">'+Array(n).fill(L).join('')+'</div>';outDoc('Étiquettes '+p.n,0);redrawD()}})}
 function bindD(){document.querySelectorAll('#tdDlc [data-dl]').forEach(b=>b.onclick=()=>dlcModal(+b.dataset.dl));
- const a=document.getElementById('dlAdd');if(a)a.onclick=()=>{const n=($('#dlN').value||'').trim(),j=+$('#dlJ').value||3;if(!n)return;dl().push({n,j});save();decorate(true)}}
+ const a=document.getElementById('dlAdd');if(a)a.onclick=()=>{const n=($('#dlN').value||'').trim(),j=+$('#dlJ').value||3;if(!n)return;dl().push({n,j});save();redrawD()}}
 /* ---- 6. écran cuisine ---- */
 let kit=null,kitT=null,wl=null;
 function kitBody(){const T=todayS(),d=new Date();
@@ -4027,6 +4027,12 @@ async function kitOpen(){if(kit)return;kit=document.createElement('div');kit.id=
  try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch(e){}}
 function kitClose(){clearInterval(kitT);if(kit){kit.remove();kit=null}try{if(wl){wl.release();wl=null}if(document.fullscreenElement)document.exitFullscreen()}catch(e){}}
 window.__kitOpen=kitOpen;
+
+/* page Cuisine > Étiquettes DLC */
+const dsec=document.createElement('section');dsec.id='v-dlc';dsec.className='hidden';const vj=document.getElementById('v-jour');if(vj)vj.parentNode.insertBefore(dsec,vj);
+function redrawD(){dsec.innerHTML='<h1 style="font-family:Georgia,serif;color:#0f3d2a;margin:4px 0 14px">Étiquettes DLC</h1>'+dlcHTML();bindD()}
+const _sh=window.show;window.show=function(v){const dl=window.__nk==='dl';const r=_sh.apply(this,dl?['jour']:arguments);
+ if(dl){const j=document.getElementById('v-jour'),t=document.getElementById('v-today');if(j)j.classList.add('hidden');if(t)t.classList.add('hidden');dsec.classList.remove('hidden');redrawD()}else dsec.classList.add('hidden');return r};
 /* ---- injection dans « Aujourd'hui » ---- */
 function decorate(force){const sec=document.getElementById('v-today');if(!sec||sec.classList.contains('hidden'))return;
  const T=todayS(),top=sec.querySelector('.td-top');if(!top)return;
@@ -4035,8 +4041,8 @@ function decorate(force){const sec=document.getElementById('v-today');if(!sec||s
  if(force||(old?1:0)!==(sig==='[]'?0:1)||(old&&old.dataset.s!==sig)){if(old)old.remove();const h=alertHTML(T);if(h){top.insertAdjacentHTML('afterend',h);const a=document.getElementById('tdAlert');a.dataset.s=sig;document.getElementById('alAct').onclick=actModal}}
  const sy=top.querySelector('.td-sync');if(sy&&!document.getElementById('tdTv')){const b=document.createElement('button');b.id='tdTv';b.className='td-tv';b.title='Écran cuisine';b.textContent='📺';b.onclick=kitOpen;sy.appendChild(b)}
  let nw=document.getElementById('tdNew');const ex=sec.querySelector('.td-extra');if(!nw&&ex){ex.insertAdjacentHTML('afterend','<div class="td-extra" id="tdNew" style="margin-top:16px"><div class="td-xg"></div></div>');nw=document.getElementById('tdNew')}const host=nw?nw.querySelector('.td-xg'):null;
- if(force){['tdMeteo','tdDlc'].forEach(i=>{const o=document.getElementById(i);if(o)o.remove()})}
- if(host&&!document.getElementById('tdMeteo')){host.insertAdjacentHTML('afterbegin',dlcHTML());host.insertAdjacentHTML('afterbegin',weatherHTML());bindW();bindD();loadW(false)}}
+ if(force){['tdMeteo'].forEach(i=>{const o=document.getElementById(i);if(o)o.remove()})}
+ if(host&&!document.getElementById('tdMeteo')){host.insertAdjacentHTML('afterbegin',weatherHTML());bindW();bindD();loadW(false)}}
 setInterval(decorate,1200);
 })();
 </script>
