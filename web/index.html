@@ -4068,7 +4068,7 @@ const st=document.createElement('style');st.textContent=`
 @keyframes vDr{from{transform:translate(0,0)}to{transform:translate(-14px,10px)}}`;document.head.appendChild(st);
 const p2=n=>String(n).padStart(2,'0');const E=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let last=Date.now(),el=null,t1=null,t2=null;
-const mins=()=>{const m=CFG&&CFG.veilleMin;return m===undefined?5:+m};
+const mins=()=>{const m=CFG&&CFG.veilleMin;return m===undefined?3:+m};
 ['pointerdown','keydown','touchstart','wheel'].forEach(ev=>document.addEventListener(ev,()=>{last=Date.now()},true));
 function bad(T){const o=[];(CFG.frigos||[]).forEach(f=>{(CFG.tslots&&CFG.tslots.length?CFG.tslots:['Matin','Soir']).forEach(sl=>{const r=trec(T,f.id,sl);if(r&&typeof r.v==='number'&&!tOk(f,r.v)&&!r.act)o.push(f.nom+' : '+fmtT(r.v))})});return o}
 function body(){const T=todayS(),d=new Date(),now=p2(d.getHours())+':'+p2(d.getMinutes());
@@ -4087,7 +4087,7 @@ window.__veilleOpen=open;
 setInterval(()=>{if(el||document.hidden)return;const m=mins();if(!m||innerWidth<700)return;if(Date.now()-last>m*60000)open()},10000);
 /* réglage */
 function inject(){const p=document.getElementById('v-params');if(!p||document.getElementById('veilleCfg'))return;const c=document.createElement('div');c.className='card';c.id='veilleCfg';
- c.innerHTML=`<h2>🌙 Écran de veille</h2><p class="meta">Sur tablette, affiche l'heure et les prochaines réservations quand l'appli n'est plus touchée. Un toucher et on revient.</p><label>Se lance après<select id="veilleSel"><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="0">Jamais</option></select></label>`;
+ c.innerHTML=`<h2>🌙 Écran de veille</h2><p class="meta">Sur tablette, affiche l'heure et les prochaines réservations quand l'appli n'est plus touchée. Un toucher et on revient.</p><label>Se lance après<select id="veilleSel"><option value="1">1 minute</option><option value="1.5">1 minute 30</option><option value="2">2 minutes</option><option value="3">3 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="0">Jamais</option></select></label>`;
  const ref=document.getElementById('sonOn');const card=ref&&ref.closest('.card');if(card)card.parentNode.insertBefore(c,card.nextSibling);else p.appendChild(c);
  const s=document.getElementById('veilleSel');s.value=String(mins());s.onchange=()=>{CFG.veilleMin=+s.value;try{put('cfg',CFG)}catch(e){}}}
 setInterval(()=>{try{inject()}catch(e){}},2000);
