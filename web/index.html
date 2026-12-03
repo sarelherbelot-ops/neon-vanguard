@@ -3772,7 +3772,7 @@ R.chat.childNodes.forEach(n=>{});
 window.applyNav=()=>{};
 const GO={cz:()=>{ZONE='cuisine';show('jour')},sz:()=>{ZONE='salle';show('jour')},rz:()=>{ZONE='recep';show('jour')},cc:()=>{cmZone='cuisine';show('cmd')},cs:()=>{cmZone='salle';show('cmd')}};
 Object.keys(V).forEach(k=>V[k].onclick=()=>{window.__nk=k;GO[k]()});
-nav.querySelectorAll('button[data-v]').forEach(b=>b.addEventListener('click',()=>{window.__nk=b.dataset.v}));
+nav.querySelectorAll('button[data-v]').forEach(b=>b.addEventListener('click',()=>{window.__nk=b.dataset.v},true));
 nav.querySelectorAll('.ngh').forEach(h=>h.onclick=()=>{const g=h.parentElement;const was=g.classList.contains('open');nav.querySelectorAll('.ngrp').forEach(x=>x.classList.remove('open'));if(!was){g.classList.add('open');const f=g.querySelector('.nsub button');if(f)f.click()}});
 const key=v=>window.__nk||(v==='cmd'?(cmZone==='cuisine'?'cc':'cs'):v);
 function hl(v){const k=key(v);window.__nk=null;let ok=null;
