@@ -1062,8 +1062,8 @@ function plannedTasks(uid,d){const out=[],st=CFG.mineStart||'2000-01-01';
 /* ce qu'il doit faire ce jour-là : les tâches prévues ce jour + celles des jours d'avant pas encore faites */
 function myTasks(uid,d){if(!worksOn(uid,d))return[];const P=plannedTasks(uid,d);return P.filter(x=>x.day<=d&&(!x.done||x.done.s===d)&&!(!x.done&&P.some(y=>y!==x&&y.t.id===x.t.id&&y.done&&y.done.s===d)))}
 const myLeft=(uid,d)=>{const u=(CFG.users||[]).find(x=>x.id===uid);return u&&u.libre?[]:myTasks(uid,d).filter(x=>!x.done)};
-function mineCardHTML(s){const U=(CFG.users||[]).filter(u=>u.role!=='boss');let h='';
-  for(const u of U){const L=myTasks(u.id,s);if(!L.length)continue;
+function mineCardHTML(s){const cz=ZONE==='cuisine',isC=u=>poste(u)==='cuisine'||poste(u)==='chef';const U=(CFG.users||[]).filter(u=>u.role!=='boss'&&isC(u)===cz);let h='';
+  for(const u of U){const L=myTasks(u.id,s).filter(x=>(tz(x.t)==='cuisine')===cz);if(!L.length)continue;
     h+=`<div class="card" style="border:2px solid #7c3aed;margin-bottom:10px"><b style="font-size:17px">👤 Tâches de ${esc(u.nom)} aujourd'hui</b><div class="meta" style="margin:2px 0 6px">Placées automatiquement selon son planning. Obligatoire avant son départ. ✔ Fait pendant le service (sans photo) ; au départ, avec photo.</div>
     ${L.map(x=>`<div class="row" data-mt="${x.t.id}" style="align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:10px;margin:5px 0;cursor:pointer;${x.done?'background:#f0fdf4':''}"><span style="font-size:20px">${x.done?'✅':'⬜'}</span><span class="grow"><b>${esc(x.t.nom)}</b>${x.n>1?` <b style="color:#7c3aed">(${x.k+1}/${x.n})</b>`:''} <span class="meta">${x.ty==='H'?(x.n>1?x.n+' fois par semaine':'hebdo'):'mensuel'}${x.pool&&!x.jour?' · à partir de 16h':''}${x.day<s?' · en retard (prévue le '+frD(x.day).slice(0,5)+')':''}</span></span>${x.done?`<span class="meta">fait par ${esc(x.done.r.emp||'')} à ${hhmm(x.done.r.ts)}</span>`:'<button class="btn ok sm">✔ Fait</button>'}</div>`).join('')}</div>`}
   return h}
