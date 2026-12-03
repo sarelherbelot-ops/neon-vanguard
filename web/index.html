@@ -930,11 +930,11 @@ function renderDay(){const s=curDay;$('#dPick').value=s;
   $('#dSub').textContent=`Semaine ${isoWeek(s)} · `+(isClosed(s)&&ZONE!=='recep'?'Fermé':(ZONE==='temp'?tempSummary(s):ZONE==='recep'?`📦 ${(RCP[s.slice(0,7)]||[]).filter(x=>x.date===s).length} réception(s) aujourd'hui`:`${ZONES[ZONE]} : ${n} / ${L.length} tâche(s) faite(s)`));
   $('#dClose').textContent=isClosed(s)?'Marquer ouvert':'Marquer fermé';
   $('#dMine').innerHTML=['temp','recep'].includes(ZONE)?'':mineCardHTML(s);document.querySelectorAll('#dMine [data-mt]').forEach(el=>el.onclick=async()=>{const tid=el.dataset.mt,r=rec(s,tid)||(()=>{const x=doneIn(tid,monday(s),addD(monday(s),6));return x&&x.r})();if(r)return clickTask(s,tid);const t=CFG.tasks.find(x=>x.id===tid),q=taskQui(t),uid=q==='@salle'?((poolPlan(monday(s)).find(y=>y.t.id===tid&&y.day<=s&&!y.done)||{}).uid):q,u=(CFG.users||[]).find(x=>x.id===uid);if(!u)return clickTask(s,tid);if(!await askAuth('🧹 '+t.nom,['admin','chef','emp']))return;myTaskDo(u,s,tid)});
-  if(ZONE==='recep'){$('#dTasks').innerHTML=recepHTML(s.slice(0,7),true);$('#dCons').innerHTML='';bindRecep($('#dTasks'),s.slice(0,7));return}
+  if(ZONE==='recep'){$('#dTasks').innerHTML=dayRecepHTML(s)+recepHTML(s.slice(0,7),true);$('#dCons').innerHTML='';bindRecep($('#dTasks'),s.slice(0,7));return}
   if(isClosed(s)){$('#dTasks').innerHTML='<div class="closedtag">🚫 Établissement fermé ce jour-là</div>';$('#dCons').innerHTML='';return}
   if(ZONE==='temp'){$('#dTasks').innerHTML=tempMonthHTML(s.slice(0,7),true);$('#dCons').innerHTML='';bindTempCells($('#dTasks'));const tr=$('#tToday');if(tr)setTimeout(()=>tr.scrollIntoView({block:'center'}),50);return}
   if(ZONE==='cuisine'){$('#dTasks').innerHTML=cuisineSheetHTML(monday(s),true);$('#dCons').innerHTML=consHTML('cuisine');bindCuisine($('#dTasks'),monday(s));return}
-  if(ZONE==='recep'){$('#dTasks').innerHTML=recepHTML(s.slice(0,7),true);$('#dCons').innerHTML='';bindRecep($('#dTasks'),s.slice(0,7));return}
+  if(ZONE==='recep'){$('#dTasks').innerHTML=dayRecepHTML(s)+recepHTML(s.slice(0,7),true);$('#dCons').innerHTML='';bindRecep($('#dTasks'),s.slice(0,7));return}
   $('#dTasks').innerHTML=(hasPaper(s)?`<div class="cons c-b" style="margin-bottom:6px">📄 Feuille papier archivée pour cette semaine — <a href="#" id="dPaper">voir</a></div>`:'')+(L.length?L.map(t=>taskLine(s,t)).join(''):'<p class="meta">Aucune tâche quotidienne pour cette zone.</p>')+periodicHTML(s,ZONE,true);
   bindPeriodic($('#dTasks'),s);
   const dp=$('#dPaper');if(dp)dp.onclick=e=>{e.preventDefault();curWeek=monday(s);show('semaine')};
@@ -1055,6 +1055,10 @@ const rcat=n=>RCAT.find(c=>c[0]===n)||RCAT[RCAT.length-1];
 function rcTempOk(cat,v){const c=rcat(cat);if(v==null||isNaN(v))return c[2]==null;return(c[1]==null||v>=c[1])&&(c[2]==null||v<=c[2])}
 function saveRc(mo){const L=RCP[mo];if(L&&L.length)put('rc:'+mo,L);else{delete RCP[mo];del('rc:'+mo)}}
 const okb=v=>v?'✔':'<b style="color:var(--red)">✘</b>';
+/* récapitulatif du jour : tout ce qui a été livré (un article par ligne) */
+function dayRecepHTML(d){const L=((RCP[d.slice(0,7)]||[]).filter(e=>e.date===d)).sort((a,b)=>a.ts-b.ts),fk=v=>String(v).replace('.',',');
+  const tot=L.reduce((a,e)=>a+(e.kg||0),0);
+  return `<div class="card" style="border-left:6px solid var(--grn)"><h2>📦 Marchandises reçues — ${longD(d)}</h2>${L.length?L.map(e=>`<div class="click" data-rc="${e.id}" style="padding:10px 0;border-top:1px solid #e5e7eb"><div class="row" style="gap:8px"><b class="grow">${esc(e.four||'Livraison')} <span class="meta">${hhmm(e.ts)} · ${esc(e.emp||'')}</span></b>${e.photo?`<img data-ph="${e.photo}" style="width:48px;height:48px;object-fit:cover;border-radius:6px">`:''}</div>${(e.items||(e.kg!=null?[{n:e.prod||'Marchandise',kg:e.kg}]:[])).map(i=>`<div style="display:flex;justify-content:space-between;padding:2px 0"><span>${esc(i.n)}</span><b>${fk(i.kg)} kg</b></div>`).join('')}${e.items&&e.items.length>1?`<div class="meta" style="text-align:right">Total livraison : <b>${fk(e.kg)} kg</b></div>`:''}</div>`).join('')+(L.length>1?`<div style="text-align:right;border-top:2px solid #e5e7eb;padding-top:6px">Total du jour : <b>${fk(Math.round(tot*100)/100)} kg</b></div>`:''):'<p class="meta">Rien reçu ce jour-là.</p>'}</div>`}
 function recepHTML(mo,inter){const L=(RCP[mo]||[]).slice().sort((a,b)=>a.ts-b.ts),[y,m]=mo.split('-').map(Number),w=WEEKS['rc-'+mo]||{},c=w.ctrl;
   return `<div class="card"><div class="row"><h2 class="grow">📦 Réception des marchandises — ${MOIS[m-1]} ${y}</h2>${inter?'<button class="btn ok" id="rcNew">➕ Nouvelle réception</button><button class="btn sec" id="rcPrint">🖨 Imprimer le mois</button>':''}</div>
     <p class="meta" style="margin:6px 0">${RCAT.filter(x=>x[3]!=='—').map(x=>`<b>${x[0]}</b> : ${x[3]}`).join(' · ')}</p>
