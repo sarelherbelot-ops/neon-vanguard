@@ -446,23 +446,29 @@ body.readonly #roBar{display:block!important}
 <div id="inList"></div>
 </section>
 <section id="v-chat" class="hidden">
-  <div class="card" style="display:flex;flex-direction:column;height:calc(100vh - 170px);min-height:420px;padding:0;overflow:hidden">
-    <div class="row" style="padding:10px 14px;border-bottom:1px solid var(--line)"><b class="grow" id="chTitle">💬 Messages restaurant ↔ responsable</b><span class="meta" id="chMe"></span><button class="btn ghost sm hidden" id="chBg">🔔 Notifications</button></div>
-    <div id="chTabs" style="display:flex;gap:6px;overflow-x:auto;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fff"></div>
-    <div id="chBgWarn" class="hidden" style="background:#fef3c7;border-bottom:1px solid #f59e0b;padding:8px 14px;font-size:14px"></div>
-    <div id="chList" style="flex:1;overflow-y:auto;padding:12px 14px;background:#f8fafc"></div>
-    <div id="chRO" class="hidden meta" style="padding:12px;text-align:center;border-top:1px solid var(--line)">🔒 Seul le responsable écrit dans ce salon.</div>
-    <div id="chComp">
-      <div id="chAttBox" class="hidden" style="padding:6px 10px 0"></div>
-      <div id="chCmd" style="display:flex;gap:6px;overflow-x:auto;padding:8px 10px 0;border-top:1px solid var(--line);white-space:nowrap"></div>
-      <div class="row" id="chWho" style="padding:8px 10px 0;gap:8px"><select id="chFrom" class="grow"></select><input id="chPwd" class="grow" type="password" placeholder="🔒 Mot de passe" autocomplete="off"></div>
-      <div class="row" style="padding:8px 10px 10px;gap:8px;align-items:flex-end">
-        <button class="btn ghost" id="chPlus" title="Joindre" style="font-size:24px;padding:6px 14px">＋</button>
-        <textarea id="chTxt" rows="2" class="grow" placeholder="Écris ton message, ou tape / pour une commande…" style="resize:none;min-width:0"></textarea>
-        <button class="btn ok" id="chSend" style="font-size:20px;padding:10px 16px" title="Envoyer">➤</button>
+  <div class="card" style="display:flex;flex-direction:column;height:calc(100vh - 170px);min-height:420px;padding:0;overflow:hidden;background:#313338;border:none">
+    <div class="row" style="padding:10px 14px;background:#2b2d31;border-bottom:1px solid #1e1f22;color:#f2f3f5"><b class="grow" id="chTitle" style="font-size:16px">💬 Messages</b><span class="meta" id="chMe" style="color:#949ba4"></span><button class="btn ghost sm hidden" id="chBg">🔔 Notifications</button></div>
+    <div style="display:flex;flex:1;min-height:0">
+      <div id="chTabs" style="flex:none;width:112px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;padding:8px 6px;background:#2b2d31"></div>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;background:#313338">
+        <div id="chHead" style="padding:8px 12px;border-bottom:1px solid #26272b;color:#f2f3f5;font-weight:700"></div>
+        <div id="chBgWarn" class="hidden" style="background:#fef3c7;border-bottom:1px solid #f59e0b;padding:8px 14px;font-size:14px;color:#1e293b"></div>
+        <div id="chList" style="flex:1;overflow-y:auto;padding:6px 12px;background:#313338;color:#dbdee1"></div>
+        <div id="chRO" class="hidden meta" style="padding:12px;text-align:center;color:#949ba4">🔒 Seul le responsable écrit dans ce salon.</div>
+        <div id="chComp" style="background:#313338">
+          <div id="chAttBox" class="hidden" style="padding:6px 10px 0"></div>
+          <div id="chCmd" style="display:flex;gap:6px;overflow-x:auto;padding:6px 10px 0;white-space:nowrap"></div>
+          <div class="row" id="chWho" style="padding:6px 10px 0;gap:6px"><select id="chFrom" class="grow dk"></select><input id="chPwd" class="grow dk" type="password" placeholder="🔒 Mot de passe" autocomplete="off"></div>
+          <div class="row" style="padding:6px 10px 10px;gap:6px;align-items:flex-end;flex-wrap:nowrap">
+            <button id="chPlus" title="Joindre" style="flex:none;font-size:22px;width:40px;height:40px;border-radius:50%;border:none;background:#4e5058;color:#fff">＋</button>
+            <textarea id="chTxt" rows="1" class="grow dk" placeholder="Écris ton message…" style="resize:none;min-width:0;max-height:120px"></textarea>
+            <button id="chSend" title="Envoyer" style="flex:none;font-size:18px;width:40px;height:40px;border-radius:50%;border:none;background:#5865f2;color:#fff">➤</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
+  <style>#v-chat .dk{background:#383a40;color:#dbdee1;border:none;border-radius:8px;padding:9px 10px;font-size:16px;min-width:0}#v-chat .dk::placeholder{color:#949ba4}#v-chat .btn.ghost.sm{background:#404249;color:#dbdee1;border:none}#v-chat .meta{color:#949ba4}</style>
 </section>
 <section id="v-params" class="hidden">
   <div class="card" id="lockBox">
@@ -1569,17 +1575,18 @@ const chSeenC=c=>+(localStorage.getItem('pn_chS_'+c)||chSeen());
 const chCan=c=>{const x=CH_CH.find(y=>y[0]===c);return !x||!x[2]||MAIN()};
 function chMsgHTML(m){const col=['#2563eb','#16a34a','#9333ea','#ea580c','#0891b2','#db2777'][(m.from||'?').split('').reduce((a,c)=>a+c.charCodeAt(0),0)%6];
   let body='';
-  if(m.kind==='ev'&&m.ev){const e=m.ev;body+=`<div style="border-left:4px solid #2563eb;background:#eff6ff;border-radius:8px;padding:8px 12px;margin:4px 0"><div style="font-weight:800;font-size:17px">📅 ${esc(e.t)}</div><div>${e.d?longD(e.d):''}${e.h?' · '+esc(e.h):''}</div>${e.l?`<div>📍 ${esc(e.l)}</div>`:''}</div>`}
-  if(m.txt)body+=`<div style="white-space:pre-wrap;${m.kind==='cons'?'background:#fef9c3;border-left:4px solid #eab308;border-radius:8px;padding:8px 12px;margin:4px 0;font-weight:600':''}">${m.kind==='cons'?'📌 ':''}${esc(m.txt)}</div>`;
-  if(m.att){const t=m.att;body+=t.img?`<img data-ph="${t.id}" data-att="${m.id}" style="max-width:min(260px,100%);max-height:240px;border-radius:10px;border:1px solid var(--line);margin-top:4px;cursor:pointer;background:#e2e8f0;min-height:60px">`
-    :`<div data-att="${m.id}" style="display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;margin-top:4px;cursor:pointer"><span style="font-size:24px">📄</span><span><b>${esc(t.name)}</b><br><span class="meta">${chSz(t.size)} · toucher pour enregistrer</span></span></div>`}
-  return `<div style="display:flex;gap:10px;margin:10px 0"><div style="flex:none;width:38px;height:38px;border-radius:50%;background:${col};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">${esc((m.from||'?').slice(0,1).toUpperCase())}</div><div style="min-width:0;flex:1"><div><b style="color:${col}">${esc(m.from||'?')}</b>${m.ok?' <span title="confirmé par mot de passe">🔒</span>':''} <span class="meta" style="font-size:12px">${hhmm(m.ts)}</span></div>${body}</div></div>`}
+  if(m.kind==='ev'&&m.ev){const e=m.ev;body+=`<div style="border-left:4px solid #2563eb;background:#2b2d31;border-radius:8px;padding:8px 12px;margin:4px 0"><div style="font-weight:800;font-size:17px;color:#fff">📅 ${esc(e.t)}</div><div>${e.d?longD(e.d):''}${e.h?' · '+esc(e.h):''}</div>${e.l?`<div>📍 ${esc(e.l)}</div>`:''}</div>`}
+  if(m.txt)body+=`<div style="white-space:pre-wrap;${m.kind==='cons'?'background:rgba(234,179,8,.15);color:#fde68a;border-left:4px solid #eab308;border-radius:8px;padding:8px 12px;margin:4px 0;font-weight:600':''}">${m.kind==='cons'?'📌 ':''}${esc(m.txt)}</div>`;
+  if(m.att){const t=m.att;body+=t.img?`<img data-ph="${t.id}" data-att="${m.id}" style="max-width:min(260px,100%);max-height:240px;border-radius:10px;border:1px solid #1e1f22;margin-top:4px;cursor:pointer;background:#4e5058;min-height:60px">`
+    :`<div data-att="${m.id}" style="display:inline-flex;gap:8px;align-items:center;border:1px solid #1e1f22;background:#2b2d31;border-radius:10px;padding:8px 12px;margin-top:4px;cursor:pointer"><span style="font-size:24px">📄</span><span><b>${esc(t.name)}</b><br><span style="color:#949ba4;font-size:13px">${chSz(t.size)} · toucher pour enregistrer</span></span></div>`}
+  return `<div style="display:flex;gap:10px;margin:10px 0"><div style="flex:none;width:38px;height:38px;border-radius:50%;background:${col};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">${esc((m.from||'?').slice(0,1).toUpperCase())}</div><div style="min-width:0;flex:1"><div><b style="color:${col}">${esc(m.from||'?')}</b>${m.ok?' <span title="confirmé par mot de passe">🔒</span>':''} <span style="font-size:12px;color:#949ba4">${hhmm(m.ts)}</span></div>${body}</div></div>`}
 const chSz=n=>n>1048576?(n/1048576).toFixed(1).replace('.',',')+' Mo':Math.max(1,Math.round((n||0)/1024))+' Ko';
-function chTabs(){const b=$('#chTabs');b.innerHTML=CH_CH.map(([id,n])=>{const u=msgAll().filter(m=>chOf(m)===id&&m.dev!==DEV&&m.ts>chSeenC(id)).length;
-  return `<button class="btn ${id===chCur?'ok':'ghost'} sm" data-ch="${id}" style="flex:none">${n}${u&&id!==chCur?` <span style="background:#dc2626;color:#fff;border-radius:9px;padding:0 6px;font-size:12px;font-weight:700">${u}</span>`:''}</button>`}).join('');
-  b.querySelectorAll('[data-ch]').forEach(x=>x.onclick=()=>{chCur=x.dataset.ch;localStorage.setItem('pn_chCh',chCur);renderChat()})}
+function chTabs(){const b=$('#chTabs');b.innerHTML=CH_CH.map(([id,n])=>{const u=msgAll().filter(m=>chOf(m)===id&&m.dev!==DEV&&m.ts>chSeenC(id)).length,on=id===chCur;
+  return `<button data-ch="${id}" style="text-align:left;border:none;border-radius:6px;padding:8px 8px;font-size:14px;line-height:1.2;cursor:pointer;background:${on?'#404249':'transparent'};color:${on||u?'#fff':'#949ba4'};font-weight:${on||u?700:500}">${n}${u&&!on?` <span style="background:#f23f43;color:#fff;border-radius:9px;padding:0 6px;font-size:12px;font-weight:700">${u}</span>`:''}</button>`}).join('');
+  b.querySelectorAll('[data-ch]').forEach(x=>x.onclick=()=>{chCur=x.dataset.ch;localStorage.setItem('pn_chCh',chCur);renderChat()});
+  const c=CH_CH.find(y=>y[0]===chCur);if($('#chHead'))$('#chHead').textContent=c?c[1]:''}
 function chAttBar(){const b=$('#chAttBox');if(!chAtt){b.classList.add('hidden');b.innerHTML='';return}b.classList.remove('hidden');
-  b.innerHTML=`<div style="display:inline-flex;gap:8px;align-items:center;background:#eff6ff;border:1px solid #93c5fd;border-radius:10px;padding:5px 10px">${chAtt.img?`<img src="${chAtt.data}" style="height:40px;border-radius:6px">`:'<span style="font-size:22px">📄</span>'}<b>${esc(chAtt.name)}</b><span class="meta">${chSz(chAtt.size)}</span><button class="btn ghost sm" id="chAttX">✕</button></div>`;
+  b.innerHTML=`<div style="display:inline-flex;gap:8px;align-items:center;background:#2b2d31;color:#dbdee1;border-radius:10px;padding:5px 10px">${chAtt.img?`<img src="${chAtt.data}" style="height:40px;border-radius:6px">`:'<span style="font-size:22px">📄</span>'}<b>${esc(chAtt.name)}</b><span class="meta">${chSz(chAtt.size)}</span><button class="btn ghost sm" id="chAttX">✕</button></div>`;
   $('#chAttX').onclick=()=>{chAtt=null;chAttBar()}}
 function renderChat(){bgWarn();if(!CH_CH.find(x=>x[0]===chCur))chCur='disc';{const a=(CFG.users||[]).find(u=>u.role==='admin');$('#chTitle').textContent='💬 Messages restaurant ↔ '+(a?a.nom:'responsable')}
   const L=msgAll().filter(m=>chOf(m)===chCur&&m.ts>Date.now()-60*864e5),box=$('#chList');
@@ -1588,8 +1595,8 @@ function renderChat(){bgWarn();if(!CH_CH.find(x=>x[0]===chCur))chCur='disc';{con
   $('#chPlus').classList.toggle('hidden',chCur==='cons'&&false);$('#chTxt').placeholder=chCur==='plan'?'Changement de planning : qui, quel jour, quelles heures…':chCur==='cons'?'Écris une consigne pour toute l\'équipe…':chCur==='ev'?'Écris une info, ou ＋ pour créer un événement…':'Écris ton message, ou tape / pour une commande…';
   $('#chWho').classList.toggle('hidden',MAIN());if(MAIN()){sel.innerHTML=`<option>${esc(chMyName())}</option>`;sel.disabled=true;$('#chMe').textContent='Téléphone principal'}
   else{const cur=chMyName();sel.innerHTML='<option value="">Qui écrit ?</option>'+names.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');sel.disabled=false;$('#chMe').textContent=''}
-  let last='';box.innerHTML=L.length?L.map(m=>{const d=ymd(new Date(m.ts)),sep=d!==last?`<div style="text-align:center;margin:12px 0 4px" class="meta">— ${longD(d)} —</div>`:'';last=d;return sep+chMsgHTML(m)}).join('')
-    :'<p class="meta" style="text-align:center;margin-top:40px">Aucun message dans ce salon.</p>';
+  let last='';box.innerHTML=L.length?L.map(m=>{const d=ymd(new Date(m.ts)),sep=d!==last?`<div style="text-align:center;margin:12px 0 4px;color:#949ba4;font-size:13px">— ${longD(d)} —</div>`:'';last=d;return sep+chMsgHTML(m)}).join('')
+    :'<p style="text-align:center;margin-top:40px;color:#949ba4">Aucun message dans ce salon.</p>';
   box.querySelectorAll('img[data-ph]').forEach(async im=>{const d=await photoGet(im.dataset.ph);if(d)im.src=d});
   box.querySelectorAll('[data-att]').forEach(x=>x.onclick=()=>chOpenAtt(x.dataset.att));
   box.scrollTop=box.scrollHeight;localStorage.setItem('pn_chS_'+chCur,Date.now());chTabs();chBadge()}
@@ -1645,7 +1652,7 @@ async function chPost(x){const from=MAIN()?chMyName():$('#chFrom').value;if(!fro
     $('#chPwd').value='';localStorage.setItem('pn_chFrom',from)}
   const now=Date.now(),mo=ymd(new Date(now)).slice(0,7),m={id:'m'+now.toString(36)+Math.random().toString(36).slice(2,5),ts:now,from,dev:DEV,ok:1,ch:chCur,...x};
   if(x.att){const id='ca'+now.toString(36)+Math.random().toString(36).slice(2,5);await photoPut(id,x.att.data);m.att={id,name:x.att.name,mime:x.att.mime,size:x.att.size,img:x.att.img?1:0}}
-  (MSG[mo]=MSG[mo]||[]).push(m);put('ms:'+mo,MSG[mo]);$('#chTxt').value='';$('#chTxt').rows=2;chAtt=null;chAttBar();renderChat();
+  (MSG[mo]=MSG[mo]||[]).push(m);put('ms:'+mo,MSG[mo]);$('#chTxt').value='';$('#chTxt').rows=1;chAtt=null;chAttBar();renderChat();
   if(!cloudOn())toast('⚠ La sauvegarde en ligne n\'est pas activée : le message ne part pas sur le téléphone');return true}
 $('#chSend').onclick=async()=>{let t=$('#chTxt').value.trim();if(!t&&!chAtt)return;if(t.startsWith('/')){const x=chCmdText(t.split(/\s/)[0]);if(x)t=x;else return toast('Commandes : /planning /equipe /reservations /commande')}
   if(!chCan(chCur))return toast('Salon réservé au responsable');
