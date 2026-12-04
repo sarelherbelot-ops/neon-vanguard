@@ -4357,7 +4357,7 @@ setInterval(()=>{try{if(!TAB()||typeof CFG==='undefined'||!CFG||!CFG.tabCmd)retu
 /* ===================== Téléphones du personnel : cuisine = rayon Cuisine ; salle = Salle, Restaurant, Hôtel ; chacun son planning et son pointage ===================== */
 (()=>{
 const st=document.createElement('style');st.textContent=`
-body.rstOnly nav button[data-v=jour],body.rstOnly nav button[data-v=instr],body.rstOnly nav button[data-v=params],body.rstOnly nav .ngrp[data-g=equipe],body.rstOnly #v-point #pSupp,body.rstOnly #v-point #pTkv,body.rstOnly #plLeaveAdm,body.rstOnly #plHours{display:none!important}
+body.rstOnly nav button[data-v=instr],body.rstOnly nav button[data-v=params],body.rstOnly nav .ngrp[data-g=equipe],body.rstOnly #v-point #pSupp,body.rstOnly #v-point #pTkv,body.rstOnly #plLeaveAdm,body.rstOnly #plHours{display:none!important}
 body.cuisOnly nav button[data-v=resa],body.cuisOnly nav button[data-v=hotel],body.cuisOnly nav .ngrp[data-g=salle],body.cuisOnly #resaBar,body.cuisOnly #pcBar{display:none!important}
 body.salleOnly nav .ngrp[data-g=cuisine]{display:none!important}`;document.head.appendChild(st);
 window.__cuis=()=>{try{const u=CUR_U();return u&&u.role==='emp'&&['cuisine','salle'].includes(poste(u))&&RESTRICT()?u:null}catch(e){return null}};
@@ -4365,16 +4365,16 @@ window.__zr=()=>{const u=window.__cuis();return u?poste(u):''};
 const _s=window.show;window.show=function(v){const q=window.__cuis();
  if(q){const z=poste(q);
   if(z==='cuisine'){
-   if(v==='jour'){if(window.__nk==='jour'||!['cuisine','recep'].includes(ZONE)){ZONE='cuisine';window.__nk='cz'}}
+   if(v==='jour'){if(window.__nk!=='jour'&&!['cuisine','recep'].includes(ZONE)){ZONE='cuisine';window.__nk='cz'}}
    else if(v==='cmd'){cmZone='cuisine';window.__nk='cc'}
-   else if(v!=='point'&&v!=='temp'){v='point';window.__nk='point'}}
+   else if(v!=='point'&&v!=='temp'&&v!=='chat'){v='point';window.__nk='point'}}
   else{
-   if(v==='jour'){if(window.__nk==='jour'||ZONE!=='salle'){ZONE='salle';window.__nk='sz'}}
+   if(v==='jour'){if(window.__nk!=='jour'&&ZONE!=='salle'){ZONE='salle';window.__nk='sz'}}
    else if(v==='cmd'){cmZone='salle';window.__nk='cs'}
-   else if(!['point','pdj','stock','avis','resa','hotel'].includes(v)){v='point';window.__nk='point'}}}
+   else if(!['point','pdj','stock','avis','resa','hotel','chat'].includes(v)){v='point';window.__nk='point'}}}
  return _s.call(this,v)};
 setInterval(()=>{try{const q=window.__cuis(),z=q?poste(q):'';const b=document.body.classList;b.toggle('rstOnly',!!q);b.toggle('cuisOnly',z==='cuisine');b.toggle('salleOnly',z==='salle');
- if(q&&(window.__todayOn||!['point','jour','cmd'].concat(z==='cuisine'?['temp']:['pdj','stock','avis','resa','hotel']).includes(VIEW))){window.__nk='point';show('point')}}catch(e){}},1200);
+ if(q&&(!['point','jour','cmd','chat'].concat(z==='cuisine'?['temp']:['pdj','stock','avis','resa','hotel']).includes(VIEW))){window.__nk='point';show('point')}}catch(e){}},1200);
 })();
 
 /* ===================== Sonnette cuisine → salle ===================== */
