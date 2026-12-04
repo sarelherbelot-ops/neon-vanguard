@@ -3805,21 +3805,21 @@ scan(document);let t=null;new MutationObserver(()=>{clearTimeout(t);t=setTimeout
 const nav=document.querySelector('nav');if(!nav)return;
 const R={};nav.querySelectorAll('button[data-v]').forEach(b=>R[b.dataset.v]=b);
 const virt=(t,label)=>{const b=document.createElement('button');b.dataset.t=t;b.textContent=label;return b};
-const V={cz:virt('cz','Nettoyage cuisine'),sz:virt('sz','Nettoyage salle'),rz:virt('rz','Réception'),cc:virt('cc','Commande cuisine'),dl:virt('dl','Étiquettes DLC'),cs:virt('cs','Commande salle')};
+const V={cz:virt('cz','Nettoyage cuisine'),sz:virt('sz','Nettoyage salle'),rz:virt('rz','Réception'),cc:virt('cc','Commande cuisine'),dl:virt('dl','Étiquettes DLC'),cs:virt('cs','Commande salle'),ka:virt('ka','Aujourd\'hui'),kr:virt('kr','Ce qui reste')};
 const ICON={equipe:'<circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0 1 14 0M16 4.5a3.5 3.5 0 0 1 0 7M22 21a6 6 0 0 0-4-5.6"/>',salle:'<path d="M3 13h18a9 9 0 0 0-18 0zM2 17h20M12 4V3"/>',cuisine:'<path d="M6 13.9V20h12v-6.1M6 14a4 4 0 1 1 1.5-7.7 4.5 4.5 0 0 1 9 0A4 4 0 1 1 18 14M6 17h12"/>'};
 const grp=(k,name,items)=>{const g=document.createElement('div');g.className='ngrp';g.dataset.g=k;const h=document.createElement('button');h.className='ngh';h.dataset.gh=k;
  h.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+ICON[k]+'</svg><span>'+name+'</span><span class="chv">▶</span>';
  const sub=document.createElement('div');sub.className='nsub';items.forEach(b=>sub.appendChild(b));g.appendChild(h);g.appendChild(sub);return g};
 const sp=document.createElement('div');sp.className='nsp';
 if(R.cmd)R.cmd.style.display='none';
-const order=[R.jour,R.point,R.resa,grp('equipe','Équipe',[R.semaine,R.cal,R.chat]),grp('salle','Salle',[V.sz,R.pdj,V.cs,R.stock,R.avis]),grp('cuisine','Cuisine',[V.cz,R.temp,V.rz,V.cc,V.dl]),R.hotel,sp,R.instr,R.params,R.cmd];
+const order=[R.jour,R.point,R.resa,grp('equipe','Équipe',[R.semaine,R.cal,R.chat]),grp('salle','Salle',[V.sz,R.pdj,V.cs,R.stock,R.avis]),grp('cuisine','Cuisine',[V.ka,V.cz,R.temp,V.rz,V.cc,V.dl,V.kr]),R.hotel,sp,R.instr,R.params,R.cmd];
 order.forEach(x=>{if(x)nav.appendChild(x)});
 R.semaine.textContent=R.semaine.textContent.replace(/^.*$/,'Tâches de la semaine');
 const names={semaine:'Tâches de la semaine',stock:'Stock',hotel:'Hôtel'};
 /* libellés des sous-éléments sans icône d'origine */
 R.chat.childNodes.forEach(n=>{});
 window.applyNav=()=>{};
-const GO={cz:()=>{ZONE='cuisine';show('jour')},sz:()=>{ZONE='salle';show('jour')},rz:()=>{ZONE='recep';show('jour')},cc:()=>{cmZone='cuisine';show('cmd')},dl:()=>{show('jour')},cs:()=>{cmZone='salle';show('cmd')}};
+const GO={cz:()=>{ZONE='cuisine';show('jour')},sz:()=>{ZONE='salle';show('jour')},rz:()=>{ZONE='recep';show('jour')},cc:()=>{cmZone='cuisine';show('cmd')},dl:()=>{show('jour')},ka:()=>{show('jour')},kr:()=>{show('jour')},cs:()=>{cmZone='salle';show('cmd')}};
 Object.keys(V).forEach(k=>V[k].onclick=()=>{window.__nk=k;GO[k]()});
 nav.querySelectorAll('button[data-v]').forEach(b=>b.addEventListener('click',()=>{window.__nk=b.dataset.v},true));
 nav.querySelectorAll('.ngh').forEach(h=>h.onclick=()=>{const g=h.parentElement;const was=g.classList.contains('open');nav.querySelectorAll('.ngrp').forEach(x=>x.classList.remove('open'));if(!was){g.classList.add('open');const f=g.querySelector('.nsub button');if(f)f.click()}});
@@ -4064,8 +4064,18 @@ window.__kitOpen=kitOpen;
 
 /* page Cuisine > Étiquettes DLC */
 const dsec=document.createElement('section');dsec.id='v-dlc';dsec.className='hidden';const vj=document.getElementById('v-jour');if(vj)vj.parentNode.insertBefore(dsec,vj);
-function redrawD(){dsec.innerHTML='<h1 style="font-family:Georgia,serif;color:#0f3d2a;margin:4px 0 14px">Étiquettes DLC</h1>'+dlcHTML();bindD()}
-const _sh=window.show;window.show=function(v){const dl=window.__nk==='dl';const r=_sh.apply(this,dl?['jour']:arguments);
+const H1=t=>'<h1 style="font-family:Georgia,serif;color:#0f3d2a;margin:4px 0 14px">'+t+'</h1>';
+function resteDraw(){const L=CFG.reste||[];const e=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ dsec.innerHTML=H1('Ce qui reste')+'<div class="td-card"><h3>📦 Ce qui reste en cuisine</h3><div class="meta" style="margin-bottom:8px">Note ici ce qu\'il reste (plats, préparations, produits). Ajuste la quantité avec − et +, retire la ligne quand c\'est fini.</div>'
+  +(L.length?L.map((x,i)=>'<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #e3e8e2"><b style="flex:1;font-size:19px">'+e(x.n)+'</b><button data-rq="'+i+'|-1" style="width:46px;height:46px;border:0;border-radius:12px;font:700 24px Inter;background:#e8efe9;color:#0f3d2a">−</button><b style="min-width:34px;text-align:center;font-size:24px">'+(+x.q||0)+'</b><button data-rq="'+i+'|1" style="width:46px;height:46px;border:0;border-radius:12px;font:700 24px Inter;background:#27a063;color:#fff">+</button><button data-rd="'+i+'" style="border:0;border-radius:12px;padding:0 14px;height:46px;background:#fee2e2;color:#991b1b;font:700 15px Inter">Fini ✕</button></div>').join(''):'<div class="meta">Rien de noté pour le moment.</div>')
+  +'<div style="display:flex;gap:8px;margin-top:14px"><input id="rsN" placeholder="Ce qui reste (ex. Sauce poivre)" maxlength="40" style="flex:1;font-size:17px;padding:12px;border:1px solid #cfd8cf;border-radius:12px"><input id="rsQ" type="number" min="1" value="1" style="width:80px;font-size:17px;padding:12px;border:1px solid #cfd8cf;border-radius:12px"><button id="rsGo" style="border:0;border-radius:12px;padding:0 18px;font:700 16px Inter;background:#0f3d2a;color:#fff">Ajouter</button></div></div>';
+ const sv=()=>{try{put('cfg',CFG)}catch(x){}resteDraw()};
+ dsec.querySelectorAll('[data-rq]').forEach(b=>b.onclick=()=>{const[i,d]=b.dataset.rq.split('|');const x=CFG.reste[+i];x.q=Math.max(0,(+x.q||0)+(+d));x.ts=Date.now();sv()});
+ dsec.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{CFG.reste.splice(+b.dataset.rd,1);sv()});
+ const go=()=>{const n=dsec.querySelector('#rsN').value.trim(),q=Math.max(1,+dsec.querySelector('#rsQ').value||1);if(!n)return toast('Écris ce qui reste');CFG.reste=CFG.reste||[];const f=CFG.reste.find(x=>String(x.n).toLowerCase()===n.toLowerCase());if(f)f.q=(+f.q||0)+q;else CFG.reste.push({n,q,ts:Date.now()});sv()};
+ dsec.querySelector('#rsGo').onclick=go;dsec.querySelector('#rsN').onkeydown=ev=>{if(ev.key==='Enter')go()}}
+function redrawD(){const m=window.__kmode;window.__kmode=m;if(m==='kr')return resteDraw();if(m==='ka'){dsec.innerHTML=H1('Aujourd\'hui en cuisine');return}dsec.innerHTML=H1('Étiquettes DLC')+dlcHTML();bindD()}
+const _sh=window.show;window.show=function(v){const dl=window.__nk==='dl'||window.__nk==='ka'||window.__nk==='kr';if(dl)window.__kmode=window.__nk;const r=_sh.apply(this,dl?['jour']:arguments);
  if(dl){const j=document.getElementById('v-jour'),t=document.getElementById('v-today');if(j)j.classList.add('hidden');if(t)t.classList.add('hidden');dsec.classList.remove('hidden');redrawD()}else dsec.classList.add('hidden');return r};
 /* ---- injection dans « Aujourd'hui » ---- */
 function decorate(force){const sec=document.getElementById('v-today');if(!sec||sec.classList.contains('hidden'))return;
@@ -4433,21 +4443,22 @@ window.__bell={sendOut,sendBack,openSend};
 (()=>{const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  const isKit=()=>{try{if(localStorage.getItem('pn_kind')==='cuisine')return true;const q=(window.__sesU&&window.__sesU())||(window.__asU&&window.__asU());return !!(q&&window.__isSess&&window.__isSess(q)&&innerWidth>=700)}catch(e){return false}};
  const st=document.createElement('style');st.textContent='#kitToday{background:#fff;border:1px solid #e3e8e2;border-radius:18px;padding:14px 16px;margin:0 0 14px;box-shadow:0 2px 10px rgba(15,61,42,.06)}#kitToday h3{margin:0 0 10px;font:700 13px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#5f6f64}#kitToday .kg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}#kitToday .kc{background:#f6f8f5;border-radius:14px;padding:12px 14px}#kitToday .kc b.big{font:700 40px Georgia,serif;color:#0f3d2a;line-height:1}#kitToday .m{color:#5f6f64;font-size:14px;margin-top:4px}#kitToday .pm{display:flex;align-items:center;gap:10px;margin-top:8px}#kitToday .pm button{border:0;border-radius:12px;width:46px;height:46px;font-size:24px;font-weight:700;background:#e8efe9;color:#0f3d2a}#kitToday .pm button.p{background:#27a063;color:#fff}#kitToday .ch{display:inline-flex;align-items:center;gap:8px;background:#fee2e2;color:#991b1b;border-radius:999px;padding:8px 14px;font-weight:700;margin:4px 6px 0 0}#kitToday .ch u{text-decoration:none;cursor:pointer;background:#fff;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center}#kitToday .ad{display:flex;gap:8px;margin-top:10px}#kitToday .ad input{flex:1;font-size:17px;padding:12px;border:1px solid #cfd8cf;border-radius:12px}#kitToday .ad button{border:0;border-radius:12px;padding:0 18px;font:700 16px Inter,sans-serif;background:#c2410c;color:#fff}';document.head.appendChild(st);
- const draw=()=>{const v=document.getElementById('v-jour');if(!v||typeof CFG==='undefined'||!CFG||!CFG.users)return;let c=document.getElementById('kitToday');
-  if(!isKit()){if(c)c.remove();return}
-  if(v.classList.contains('hidden'))return;
+ const draw=()=>{const v=document.getElementById('v-dlc');if(!v||typeof CFG==='undefined'||!CFG||!CFG.users)return;let c=document.getElementById('kitToday');
+  if(window.__kmode!=='ka'||v.classList.contains('hidden')){if(c)c.remove();return}
+  const KO=window.__canStock&&window.__canStock();
   const T=todayS(),rs=resaOf(T).filter(r=>r.etat!=='annule'),cov=rs.reduce((a,r)=>a+(+r.nb||0),0),pj=(((CFG.pdj||{})[monday(T)]||{}).j||{})[wd(T)],sold=(CFG.pdjSold||{})[T]||0,out=(CFG.out86||{})[T]||[];
   const h='<h3>Aujourd\'hui en cuisine</h3><div class="kg"><div class="kc"><b class="big">'+cov+'</b><div class="m">couvert'+(cov>1?'s':'')+' réservé'+(cov>1?'s':'')+' · '+rs.length+' réservation'+(rs.length>1?'s':'')+'</div></div>'
-   +'<div class="kc"><div style="font-weight:700;font-size:16px">🍲 Plat du jour</div>'+(pj&&pj.plat?'<div style="font-size:18px;margin-top:2px">'+esc(pj.plat)+'</div><div class="pm"><button id="ktM">−</button><div><b class="big" style="font-size:34px">'+sold+'</b> <span class="m">vendu'+(sold>1?'s':'')+'</span></div><button class="p" id="ktP">+</button></div>':'<div class="m">Pas de plat du jour défini</div>')+'</div></div>'
-   +'<div style="margin-top:12px"><div style="font-weight:700;font-size:16px">🚫 Épuisé aujourd\'hui</div><div>'+(out.length?out.map((n,i)=>'<span class="ch">'+esc(n)+'<u data-kx="'+i+'">✕</u></span>').join(''):'<div class="m">Rien d\'épuisé pour le moment.</div>')+'</div>'
-   +'<div class="ad"><input id="ktIn" placeholder="Plus de… (ex. tiramisu)" maxlength="40"><button id="ktGo">🚫 Épuisé · prévenir la salle</button></div></div>';
-  if(!c){c=document.createElement('div');c.id='kitToday';v.insertBefore(c,v.firstChild)}
-  if(c.dataset.h===h)return;const keep=c.querySelector('#ktIn')?c.querySelector('#ktIn').value:'';const focus=document.activeElement&&document.activeElement.id==='ktIn';if(focus&&keep)return;
-  c.dataset.h=h;c.innerHTML=h;const inp=c.querySelector('#ktIn');if(inp)inp.value=keep;
+   +'<div class="kc"><div style="font-weight:700;font-size:16px">🍲 Plat du jour</div>'+(pj&&pj.plat?'<div style="font-size:18px;margin-top:2px">'+esc(pj.plat)+'</div><div class="pm"><button id="ktM">−</button><div><b class="big" style="font-size:34px">'+sold+'</b> <span class="m">vendu'+(sold>1?'s':'')+'</span></div><button class="p" id="ktP">+</button></div>':'<div class="m">Pas de plat du jour défini</div>')+'<div class="ad"><input id="ktPl" placeholder="Noter le plat du jour" maxlength="50"><button id="ktPlGo" style="background:#0f3d2a">OK</button></div></div></div>'
+   +'<div style="margin-top:12px"><div style="font-weight:700;font-size:16px">🚫 Épuisé aujourd\'hui</div><div>'+(out.length?out.map((n,i)=>'<span class="ch">'+esc(n)+(KO?'<u data-kx="'+i+'">✕</u>':'')+'</span>').join(''):'<div class="m">Rien d\'épuisé pour le moment.</div>')+'</div>'
+   +(KO?'<div class="ad"><input id="ktIn" placeholder="Plus de… (ex. tiramisu)" maxlength="40"><button id="ktGo">🚫 Épuisé · prévenir la salle</button></div>':'')+'</div>';
+  if(!c){c=document.createElement('div');c.id='kitToday';v.appendChild(c)}
+  if(c.dataset.h===h)return;const keep=c.querySelector('#ktIn')?c.querySelector('#ktIn').value:'',keepP=c.querySelector('#ktPl')?c.querySelector('#ktPl').value:'';const ae=document.activeElement;if(ae&&(ae.id==='ktIn'||ae.id==='ktPl')&&(keep||keepP))return;
+  c.dataset.h=h;c.innerHTML=h;const inp=c.querySelector('#ktIn');if(inp)inp.value=keep;const ip=c.querySelector('#ktPl');if(ip)ip.value=keepP;
   const ch=d=>{CFG.pdjSold=CFG.pdjSold||{};CFG.pdjSold[T]=Math.max(0,(CFG.pdjSold[T]||0)+d);try{put('cfg',CFG)}catch(e){}draw()};
   const m=c.querySelector('#ktM'),p=c.querySelector('#ktP');if(m)m.onclick=()=>ch(-1);if(p)p.onclick=()=>ch(1);
-  c.querySelector('#ktGo').onclick=()=>{const x=c.querySelector('#ktIn').value.trim();if(!x)return toast('Écris le nom du plat');window.__bell.sendOut(x);c.querySelector('#ktIn').value='';draw()};
-  c.querySelector('#ktIn').onkeydown=e=>{if(e.key==='Enter')c.querySelector('#ktGo').click()};
+  const gp=c.querySelector('#ktPlGo');if(gp)gp.onclick=()=>{const x=c.querySelector('#ktPl').value.trim();if(!x)return toast('Écris le plat du jour');const mo=monday(T),dw=wd(T);CFG.pdj=CFG.pdj||{};const w=CFG.pdj[mo]=CFG.pdj[mo]||{};w.j=w.j||{};const d=w.j[dw]=w.j[dw]||{};d.plat=x;try{put('cfg',CFG)}catch(e){}toast('✔ Plat du jour noté');c.querySelector('#ktPl').value='';draw()};
+  const gg=c.querySelector('#ktGo');if(gg)gg.onclick=()=>{const x=c.querySelector('#ktIn').value.trim();if(!x)return toast('Écris le nom du plat');window.__bell.sendOut(x);c.querySelector('#ktIn').value='';draw()};
+  const ki=c.querySelector('#ktIn');if(ki)ki.onkeydown=e=>{if(e.key==='Enter')c.querySelector('#ktGo').click()};
   c.querySelectorAll('[data-kx]').forEach(u=>u.onclick=()=>{const n=((CFG.out86||{})[T]||[])[+u.dataset.kx];if(n!=null){window.__bell.sendBack(n);draw()}})};
  setInterval(()=>{try{draw()}catch(e){}},1500)})();
 window.__resaNew=r=>{try{if(!r||r.date!==todayS())return;const n=+r.nb||0;const rec=add({k:'resa',txt:'Nouvelle réservation · '+n+' personne'+(n>1?'s':'')+(r.heure?' à '+String(r.heure).replace(':','h'):'')+(r.nom?' · '+r.nom:''),nb:n,cn:r.nom||''});mineAdd(rec.id);toast('🔔 Cuisine prévenue : nouvelle réservation')}catch(e){}};
