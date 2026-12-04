@@ -4371,7 +4371,7 @@ function sendMsg(v){v=(v||'').trim();if(!v)return toast('Écris ton message');co
 function mineAdd(id){const a=mine();a.push(id);localStorage.setItem('pn_bellMine',JSON.stringify(a.slice(-40)))}
 function ack(id){add({k:'ack',of:id});drawBan()}
 const acked=()=>new Set(all().filter(r=>r.k==='ack').map(r=>r.of));
-function openSend(){const A=all();const sent=A.filter(r=>r.k!=='ack'&&mine().includes(r.id)).slice(-5).reverse(),ak=A.filter(r=>r.k==='ack');
+function openSend(){if(!CAN_STOCK())return toast('🍳 Seule la cuisine peut prévenir la salle : toi, tu peux répondre « OK »');const A=all();const sent=A.filter(r=>r.k!=='ack'&&mine().includes(r.id)).slice(-5).reverse(),ak=A.filter(r=>r.k==='ack');
  const recent=[...new Set(A.filter(r=>r.k==='out').map(r=>r.txt))].slice(-6).reverse();const outNow=((CFG.out86||{})[todayS()]||[]).slice();
  NORO=true;info(`<h2>🔔 Prévenir la salle</h2>
  <label>Plat épuisé</label><div class="row" style="gap:6px"><input id="blOut" placeholder="ex. tiramisu" style="flex:1"><button class="btn ok" id="blOutGo">🚫 Plus de ça</button></div>
@@ -4397,7 +4397,7 @@ function injectCfg(){const p=document.getElementById('v-params');if(!p||document
  const ref=document.getElementById('veilleCfg')||document.getElementById('tabCfg');if(ref&&ref.parentNode)ref.parentNode.insertBefore(c,ref.nextSibling);else p.appendChild(c);
  const sel=document.getElementById('bellSel');sel.value=localStorage.getItem('pn_bellRecv')||'auto';sel.onchange=()=>{if(sel.value==='auto')localStorage.removeItem('pn_bellRecv');else localStorage.setItem('pn_bellRecv',sel.value)};const as=document.getElementById('arrSel');as.value=localStorage.getItem('pn_arrRecv')||'auto';as.onchange=()=>{if(as.value==='auto')localStorage.removeItem('pn_arrRecv');else localStorage.setItem('pn_arrRecv',as.value)}}
 setInterval(()=>{try{injectCfg()}catch(e){}},2000);
-const showBtn=()=>{try{const z=window.__zr?window.__zr():'';const v=typeof VIEW!=='undefined'?VIEW:'';const kit=z==='cuisine'||((v==='jour'||v==='cmd')&&(ZONE==='cuisine'||ZONE==='recep'||(v==='cmd'&&cmZone==='cuisine')))||v==='temp';btn.style.display=kit&&!document.getElementById('veille')?'block':'none'}catch(e){}};
+const showBtn=()=>{try{const z=window.__zr?window.__zr():'';const v=typeof VIEW!=='undefined'?VIEW:'';const kit=z==='cuisine'||((v==='jour'||v==='cmd')&&(ZONE==='cuisine'||ZONE==='recep'||(v==='cmd'&&cmZone==='cuisine')))||v==='temp';btn.style.display=kit&&CAN_STOCK()&&!document.getElementById('veille')?'block':'none'}catch(e){}};
 let ban=null;
 function drawBan(){const ak=acked(),seen=ls('pn_bellSeen',0);const okR=r=>r.k!=='ack'&&!ak.has(r.id)&&((r.k!=='arr'&&r.k!=='resa')||Date.now()-r.ts<20000)&&Date.now()-r.ts<12*36e5&&(!(typeof cloudOn==='function'&&cloudOn())||!mine().includes(r.id));const rS=isRecv(),rK=window.__isRecvK?window.__isRecvK():false;const P=(rS||rK)?all().filter(r=>okR(r)&&((r.k==='arr'||r.k==='resa')?rK:rS)):[];
  if(!P.length){if(ban){ban.remove();ban=null}return P}
