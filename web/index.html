@@ -4407,6 +4407,59 @@ const _saveRs=saveRs;saveRs=function(mo){let hit=[];try{const T=todayS();hit=(RS
  const x=_saveRs.apply(this,arguments);hit.forEach(r=>{try{rsSnap[r.id]='arrive';const n=+r.nb||0;const rec=add({k:'arr',txt:'Client arrivé · '+n+' personne'+(n>1?'s':'')+(r.nom?' · '+r.nom:''),nb:n,cn:r.nom||''});mineAdd(rec.id);toast('🔔 Cuisine prévenue : client arrivé, '+n+' personne'+(n>1?'s':''))}catch(e){}});return x};
 })();
 
+/* ===================== Pack hygiène : la tablette de la cuisine dit quoi faire, et le répète ===================== */
+(()=>{
+const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mode=()=>localStorage.getItem('pn_hyg')||'auto';
+const isK=()=>{const m=mode();if(m==='1')return true;if(m==='0')return false;if(localStorage.getItem('pn_kind')==='cuisine')return true;const o=window.__asU&&window.__asU();return !!(o&&window.__isSess&&window.__isSess(o))};
+const hours=()=>+localStorage.getItem('pn_hygH')||2;
+const nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const den=()=>(CFG.users||[]).find(u=>String(u.nom||'').trim().toLowerCase()==='denis'&&!(window.__isSess&&window.__isSess(u)));
+/* fenêtres de service : le planning de Denis (plongeur) ; sinon 10h30-15h et 18h-22h30 */
+function windows(T){if(isClosed(T))return[];let S=[];try{const d=den();if(d)S=planSegs(d.id,T)||[]}catch(e){}
+ if(S.length)return S.map(([a,b])=>({a:a<900?Math.max(a,630):a,b:Math.min(b,1439)})).filter(w=>w.b>w.a);
+ return[{a:630,b:900},{a:1080,b:1350}]}
+function items(){const T=todayS(),L=[];try{if(isClosed(T))return L;
+ for(const t of dueZ(T,'cuisine'))if(!rec(T,t.id))L.push({k:'jour',txt:'Nettoyage : '+t.nom,say:'nettoyage : '+t.nom});
+ const F=CFG.frigos||[];tslots().forEach((sl,i)=>{if(nowM()<(i===0?640:1090))return;const miss=F.filter(f=>!trec(T,f.id,sl));if(miss.length)L.push({k:'temp',txt:'Températures du '+sl.toLowerCase()+' ('+miss.length+' à relever)',say:'relever les températures du '+sl.toLowerCase()+', '+miss.length+(miss.length>1?' appareils':' appareil')})});
+ for(const x of CFG.dlcSuivi||[]){const j=Math.round((parse(x.dlc)-parse(T))/864e5);if(j<0)L.push({k:'dl',txt:x.n+' : périmé, à jeter',say:x.n+' est périmé, à jeter'});else if(j<=1)L.push({k:'dl',txt:x.n+' : DLC '+(j?'demain':"aujourd'hui"),say:x.n+', date limite '+(j?'demain':"aujourd'hui")})}
+}catch(e){}return L}
+function say(txt){try{const ss=window.speechSynthesis;window.__hySaid=(window.__hySaid||[]).concat([txt]);if(!ss)return;ss.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='fr-FR';u.rate=.95;const v=(ss.getVoices()||[]).find(v=>/^fr/i.test(v.lang));if(v)u.voice=v;ss.speak(u)}catch(e){}}
+const sentence=(L,first)=>{const n=L.length,h=new Date().getHours(),hi=first?(h<18?'Bonjour. ':'Bonsoir. '):'Rappel hygiène. ';return hi+(n>1?'Il reste '+n+' choses à faire : ':'Il reste une chose à faire : ')+L.slice(0,5).map(x=>x.say).join(' ; ')+(n>5?'. Et '+(n-5)+' autre'+(n-5>1?'s':''):'')+'.'};
+let ban=null,banT=null;
+function banner(L,first){if(ban)ban.remove();ban=document.createElement('div');ban.id='hyBan';ban.style.cssText='position:fixed;top:10px;left:10px;right:10px;z-index:100010;background:#f0fdf4;border:2px solid #16a34a;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:14px 18px;font-family:Inter,sans-serif';
+ const d=new Date();ban.innerHTML=`<b style="font-size:12px;letter-spacing:.12em;color:#166534">🧼 HYGIÈNE · ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} · ${first?'OUVERTURE':'RAPPEL'}</b><div style="font-size:19px;font-weight:700;color:#13281d;margin-top:4px;line-height:1.35">Il reste ${L.length} chose${L.length>1?'s':''} à faire : ${L.slice(0,6).map(x=>esc(x.txt)).join(' · ')}${L.length>6?' …':''}</div>`;document.body.appendChild(ban);clearTimeout(banT);banT=setTimeout(()=>{if(ban){ban.remove();ban=null}},30000);ban.onclick=()=>{ban.remove();ban=null}}
+function announce(first){const L=items();if(!L.length)return false;try{window.bellRing&&window.bellRing()}catch(e){}setTimeout(()=>say(sentence(L,first)),first?200:2600);banner(L,first);const v=document.getElementById('veille');if(v){try{v.dispatchEvent(new Event('pointerdown'))}catch(e){}}return true}
+window.__hyg={items,windows,announce,say,sentence};
+/* pastille + liste */
+let pill=null;
+function drawPill(L){if(!isK()){if(pill){pill.remove();pill=null}return}
+ if(!pill){pill=document.createElement('button');pill.id='hyBtn';pill.style.cssText='position:fixed;left:14px;z-index:100009;border:0;border-radius:999px;padding:14px 20px;font:700 16px Inter,sans-serif;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.3)';pill.onclick=openList;document.body.appendChild(pill)}
+ pill.style.bottom=document.body.classList.contains('asOn')?'122px':(document.getElementById('veille')?'20px':'70px');pill.style.background=L.length?'#16a34a':'#0f3d2a';const h=`🧼 Hygiène <i style="background:#fff;color:#16a34a;border-radius:99px;padding:2px 9px;margin-left:8px;font-style:normal">${L.length?L.length:'✔'}</i>`;if(pill.dataset.h!==h){pill.dataset.h=h;pill.innerHTML=h}}
+function openList(){const L=items(),T=todayS();NORO=true;
+ info(`<h2>🧼 À faire aujourd'hui</h2><p class="meta">Touche une ligne pour aller la faire. Elle disparaît dès que c'est enregistré.</p>${L.length?L.map((x,i)=>`<div class="row" style="gap:10px;align-items:center;padding:12px 4px;border-bottom:1px solid #e5e7eb;font-size:18px" data-hi="${i}"><span style="width:24px;height:24px;border-radius:50%;border:3px solid ${x.k==='dl'?'#dc2626':'#d1d5db'};flex:none"></span><span class="grow">${esc(x.txt)}</span><span class="meta">›</span></div>`).join(''):'<p style="font-size:19px;color:#166534;padding:14px 0">✔ Tout est en ordre pour l\'hygiène.</p>'}
+ <div class="row" style="margin-top:14px"><button class="btn ok" id="hyRep">🔊 Répéter à voix haute</button><span class="grow"></span><button class="btn" id="iClose">Fermer</button></div>`,
+ ()=>{setTimeout(()=>{NORO=false},0);document.querySelectorAll('[data-hi]').forEach(r=>r.onclick=()=>{const x=L[+r.dataset.hi];closeInfo();if(x.k==='jour'){ZONE='cuisine';window.__nk='jour';show('jour')}else if(x.k==='temp'){window.__nk='temp';show('temp')}else{window.__nk='dl';show('jour')}});
+  const rp=document.getElementById('hyRep');if(rp)rp.onclick=()=>{if(L.length){try{window.bellRing&&window.bellRing()}catch(e){}setTimeout(()=>say(sentence(L,false)),2600)}else say('Tout est en ordre pour l\'hygiène.')}})}
+/* boucle : ouverture de service, rappels, réveil de la veille */
+let prevN=null,vWas=false;
+const st=()=>{try{return JSON.parse(localStorage.getItem('pn_hyState')||'{}')}catch(e){return{}}};
+setInterval(()=>{try{if(typeof CFG==='undefined'||!CFG||!CFG.users||!isK()){drawPill([]);if(pill&&!isK()){pill.remove();pill=null}return}
+ const T=todayS(),L=items();drawPill(L);const W=windows(T).find(w=>nowM()>=w.a&&nowM()<w.b),S=st(),vNow=!!document.getElementById('veille');
+ if(W){const key=T+'|'+W.a;
+  if(S.key!==key){localStorage.setItem('pn_hyState',JSON.stringify({key,ts:Date.now()}));if(L.length)announce(true)}
+  else if(L.length&&Date.now()-S.ts>=hours()*36e5){localStorage.setItem('pn_hyState',JSON.stringify({key,ts:Date.now()}));announce(false)}
+  else if(L.length&&vWas&&!vNow&&Date.now()-S.ts>=10*6e4){localStorage.setItem('pn_hyState',JSON.stringify({key,ts:Date.now()}));announce(false)}
+  if(prevN>0&&!L.length){try{window.bellRing&&window.bellRing()}catch(e){}setTimeout(()=>say('Tout est en ordre pour l\'hygiène. Bravo.'),2600)}}
+ prevN=W?L.length:null;vWas=vNow}catch(e){}},20000);
+/* réglages */
+function injectCfg(){const p=document.getElementById('v-params');if(!p||document.getElementById('hygCfg'))return;const c=document.createElement('div');c.className='card';c.id='hygCfg';
+ c.innerHTML=`<h2>🧼 Pack hygiène</h2><p class="meta">La tablette de la cuisine dit à voix haute ce qu'il reste à faire (nettoyage, températures, produits à date limite) à l'ouverture de chaque service, puis le répète. Les heures suivent le planning de Denis ; sans planning : 10h30 et 18h.</p><label>Rappels parlés sur cet appareil<select id="hygSel"><option value="auto">Automatique (tablette cuisine)</option><option value="1">Oui</option><option value="0">Non</option></select></label><label style="margin-top:10px">Répéter toutes les<select id="hygH"><option value="1">1 heure</option><option value="2">2 heures</option><option value="3">3 heures</option></select></label>`;
+ const ref=document.getElementById('bellCfg')||document.getElementById('tabCfg');if(ref&&ref.parentNode)ref.parentNode.insertBefore(c,ref.nextSibling);else p.appendChild(c);
+ const a=document.getElementById('hygSel');a.value=mode();a.onchange=()=>{if(a.value==='auto')localStorage.removeItem('pn_hyg');else localStorage.setItem('pn_hyg',a.value)};const h=document.getElementById('hygH');h.value=String(hours());h.onchange=()=>localStorage.setItem('pn_hygH',h.value)}
+setInterval(()=>{try{injectCfg()}catch(e){}},2000);
+})();
+
 /* ---------- plats épuisés : rappel à la connexion et avant chaque service ---------- */
 (()=>{
 const E=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
