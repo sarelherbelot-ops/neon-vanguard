@@ -4149,7 +4149,7 @@ const st=document.createElement('style');st.textContent=`
 .lgTb{width:100%;border-collapse:collapse;font-size:15px}.lgTb td{padding:7px 6px;border-top:1px solid #eef0ec;vertical-align:top}.lgTb td:first-child{color:#8a6a14;font-weight:700;white-space:nowrap}`;document.head.appendChild(st);
 const E=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const p2=n=>String(n).padStart(2,'0');
-const TAB=()=>{if(localStorage.getItem('pn_tab')!=='1')return false;try{const q=JSON.parse(localStorage.getItem('pn_acc')||'null');if(q&&q.user)return false}catch(e){}return true};
+const TAB=()=>{if(localStorage.getItem('pn_tab')!=='1')return false;try{const q=JSON.parse(localStorage.getItem('pn_acc')||'null');if(q&&q.user){/* la tablette peut rester reliée au compte de l'administrateur (synchronisation) */const u=((typeof CFG!=='undefined'&&CFG&&CFG.users)||[]).find(x=>String(x.nom||'').trim().toLowerCase()===q.user);if(!(u&&u.role==='admin'))return false}}catch(e){}return true};
 window.__tabOn=TAB;
 let SES=lsJ('pn_ses',null),ov=null,pill=null,snap={},snapOk=false;
 const remoteActor=()=>{try{const a=ACC();if(a&&a.user&&RESTRICT()&&!TAB())return(CFG.users||[]).find(x=>x.nom.trim().toLowerCase()===a.user)||null}catch(e){}return null};
