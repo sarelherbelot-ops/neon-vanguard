@@ -4126,6 +4126,11 @@ setInterval(()=>{try{inject()}catch(e){}},2000);
 })();
 
 /* heure minimale de fermeture de caisse : 20h (une seule fois) */
+/* cuisine : Plonge, Poubelle et Plan de travail, midi et soir (annoncées à 13h45 et 20h45) */
+(()=>{let n=0;const iv=setInterval(()=>{n++;if(n>60)return clearInterval(iv);if(typeof CFG!=='undefined'&&CFG&&CFG.tasks&&CFG.users){clearInterval(iv);if(CFG.hyMid1)return;CFG.hyMid1=1;
+ const nm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+ [['k_plonge','Plonge','Vaisselle, bacs et plonge rangés et propres.'],['k_poubelle','Poubelle','Poubelles de la cuisine vidées, sacs changés.'],['k_plan','Plan de travail','Plans de travail nettoyés et désinfectés.']].forEach(([id,nom,det])=>{const t=CFG.tasks.find(x=>nm(x.nom)===nm(nom)&&x.zone==='cuisine');if(t)t.midi=true;else CFG.tasks.push({id,nom,det,type:'Q',jour:0,zone:'cuisine',midi:true})});
+ try{put('cfg',CFG)}catch(e){}}},500)})();
 (()=>{let n=0;const iv=setInterval(()=>{n++;if(n>60)return clearInterval(iv);if(typeof CFG!=='undefined'&&CFG&&CFG.tasks){clearInterval(iv);if(!CFG.fm20){CFG.fm20=1;CFG.fermMin='20:00';try{put('cfg',CFG);if(typeof fmShow==='function')fmShow()}catch(e){}}}},500)})();
 /* ===================== Tablette : connexion par personne, verrouillage, pointage chef, historique ===================== */
 (()=>{
