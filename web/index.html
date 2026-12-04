@@ -497,6 +497,7 @@ body.sbc header #sync2:before{content:"🔄";font-size:16px}
         <div class="big" id="dTitle"></div>
         <div class="meta" id="dSub"></div>
         <div id="dMine" style="margin-top:8px"></div>
+        <button class="btn wkGo" style="margin-top:8px;background:#f59e0b;color:#fff">🚶 Client sans réservation</button>
       </div>
       <button class="btn ghost icon" id="dNext">›</button>
     </div>
@@ -640,6 +641,7 @@ body.sbc header #sync2:before{content:"🔄";font-size:16px}
       <span class="grow"></span>
       <button class="btn sec" id="rsPrint">🖨 Imprimer / partager</button>
       <button class="btn ok" id="rsNew">➕ Nouvelle réservation</button>
+      <button class="btn warn wkGo" style="background:#f59e0b;color:#fff">🚶 Client sans réservation</button>
       <button class="btn sec" id="rsFac">🧾 Facture restaurant</button>
     </div>
   </div>
@@ -3862,8 +3864,9 @@ function renderToday(){const T=todayS(),el=document.getElementById('v-today');if
    <div class="td-kpi">${ring(nR?Z.length/nR:0,'#d9573f')}<div><b>${Z.length}</b><div class="l">Chambres</div><div class="m">${Z.length?'à nettoyer : '+Z.map(r=>esc(r.n)).join(', '):'toutes propres'}</div></div></div></div>
   <div class="td-cols"><div class="td-card"><h3>Tâches du jour</h3>${rows||'<div class="td-empty">Aucune tâche aujourd\'hui.</div>'}</div>
   <div><div class="td-card"><h3>Équipe en service</h3>${team.length?team.map(x=>{const a=x.S[0][0],b=x.S[x.S.length-1][1],f=/f\s*$/i.test(planStr(x.u.id,T));return `<div class="td-p"><span class="td-av" style="background:${COL[x.i%COL.length]}">${esc((x.u.nom||'?')[0].toUpperCase())}</span><div class="n"><b>${esc(x.u.nom)}</b><span>${esc(x.u.poste?x.u.poste[0].toUpperCase()+x.u.poste.slice(1):'')}</span></div><span class="td-h">${hh(a)} → ${f?'fermeture':hh(b)}</span></div>`}).join(''):'<div class="td-empty">Personne au planning.</div>'}</div>
-  <div class="td-card"><h3>Réservations</h3>${res.length?res.map(r=>`<div class="td-r"><b>${esc(String(r.heure||'?').replace(':','h'))}</b><span>${esc(r.nom)} · ${esc(r.nb||'?')} pers.</span></div>`).join(''):'<div class="td-empty">Aucune réservation aujourd\'hui.</div>'}</div></div></div>`;if(el.__h!==__H||!el.firstChild){el.innerHTML=__H;el.__h=__H}
+  <div class="td-card"><h3>Réservations</h3><button class="btn wkGo" style="width:100%;margin:2px 0 8px;background:#f59e0b;color:#fff">🚶 Client sans réservation</button>${res.length?res.map(r=>`<div class="td-r"><b>${esc(String(r.heure||'?').replace(':','h'))}</b><span>${esc(r.nom)} · ${esc(r.nb||'?')} pers.</span>${r.etat==='arrive'?'<span style="color:#166534;font-weight:700;margin-left:auto">✔ arrivé</span>':`<button class="btn ok sm" data-rsa="${r.id}" style="margin-left:auto">✔ Arrivé</button>`}</div>`).join(''):'<div class="td-empty">Aucune réservation aujourd\'hui.</div>'}</div></div></div>`;if(el.__h!==__H||!el.firstChild){el.innerHTML=__H;el.__h=__H}
  el.querySelectorAll('.td-t[data-t]').forEach(r=>r.onclick=()=>clickTask(T,r.dataset.t));
+ el.querySelectorAll('[data-rsa]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(window.__hlock&&window.__hlock())return toast('📱 Pour l\'instant, l\'accès à distance sert uniquement à consulter.');const r=resaOf(T).find(x=>x.id===b.dataset.rsa);if(!r)return;r.etat='arrive';r.mod=Date.now();saveRs(rsMo(r.date));try{refresh()}catch(e){}});
  el.querySelectorAll('[data-go]').forEach(r=>r.onclick=()=>{window.__nk='hotel';show(r.dataset.go)});
  const bl=document.getElementById('tdBell');if(bl)bl.onclick=()=>{window.__nk='chat';show('chat')};
 }
@@ -4443,6 +4446,16 @@ const rsSnap={};const rsScan=()=>{try{for(const mo in RSV)for(const r of RSV[mo]
 const _saveRs=saveRs;saveRs=function(mo){let hit=[];try{const T=todayS();hit=(RSV[mo]||[]).filter(r=>r.etat==='arrive'&&rsSnap[r.id]!=='arrive'&&Date.now()-(r.mod||0)<10000&&r.date===T)}catch(e){}
  const x=_saveRs.apply(this,arguments);hit.forEach(r=>{try{rsSnap[r.id]='arrive';const n=+r.nb||0;const rec=add({k:'arr',txt:'Client arrivé · '+n+' personne'+(n>1?'s':'')+(r.nom?' · '+r.nom:''),nb:n,cn:r.nom||''});mineAdd(rec.id);toast('🔔 Cuisine prévenue : client arrivé, '+n+' personne'+(n>1?'s':''))}catch(e){}});return x};
 window.__bell={sendOut,sendBack,openSend};
+
+/* client sans réservation : « Arrivé » + nombre de personnes -> vocal cuisine */
+(function(){function walk(){const T=todayS();let n=2;
+ info(`<h2>🚶 Client sans réservation</h2><p class="meta">Combien de personnes ? La cuisine est prévenue avec le vocal.</p>
+  <div class="row" style="gap:10px;justify-content:center;align-items:center;margin:10px 0"><button class="btn sec" id="wkM" style="font-size:24px;width:56px">−</button><b id="wkN" style="font-size:40px;min-width:60px;text-align:center"></b><button class="btn sec" id="wkP" style="font-size:24px;width:56px">+</button></div>
+  <div class="td-chp" id="wkQ" style="justify-content:center">${[1,2,3,4,5,6,8,10].map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div>
+  <div class="row" style="margin-top:14px"><button class="btn" id="iClose">Annuler</button><span class="grow"></span><button class="btn ok" id="wkOk">🔔 Prévenir la cuisine</button></div>`,
+ ()=>{const d=()=>{$('#wkN').textContent=n};d();$('#wkM').onclick=()=>{n=Math.max(1,n-1);d()};$('#wkP').onclick=()=>{n=Math.min(40,n+1);d()};document.querySelectorAll('#wkQ [data-k]').forEach(b=>b.onclick=()=>{n=+b.dataset.k;d()});
+  $('#wkOk').onclick=()=>{const now=new Date(),h=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');const mo=rsMo(T);(RSV[mo]=RSV[mo]||[]).push({id:'rs'+Date.now().toString(36),date:T,heure:h,nb:n,nom:'Sans réservation',etat:'arrive',ts:Date.now(),mod:Date.now()});saveRs(mo);closeInfo();try{refresh()}catch(e){}}})}
+ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.wkGo');if(b){e.preventDefault();walk()}});window.__walkIn=walk})();
 /* tablette de la cuisine : panneau « Aujourd'hui en cuisine » (couverts, plat du jour, épuisés) */
 (()=>{const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  const isKit=()=>{try{if(localStorage.getItem('pn_kind')==='cuisine')return true;const q=(window.__sesU&&window.__sesU())||(window.__asU&&window.__asU());return !!(q&&window.__isSess&&window.__isSess(q)&&innerWidth>=700)}catch(e){return false}};
