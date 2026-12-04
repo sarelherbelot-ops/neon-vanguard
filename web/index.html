@@ -1135,7 +1135,7 @@ function myTasksPopup(u,d,arrive){const L=myTasks(u.id,d);if(!L.length)return;co
     <div class="row"><span class="meta grow">${left?left+' à faire avant ton départ':'✔ Tout est fait, merci !'}</span><button class="btn ${left?'ghost':'ok'}" id="iClose">${left?'Plus tard':'Fermer'}</button></div>`,
   ()=>document.querySelectorAll('[data-pf]').forEach(b=>b.onclick=async()=>{closeInfo();await myTaskDo(u,d,b.dataset.pf);myTasksPopup(u,d,false)}))}
 /* pendant le service : un appui suffit (pas de photo). La photo n'est demandée que si la tâche est faite au moment du départ. */
-async function myTaskDo(u,d,tid){const t=CFG.tasks.find(x=>x.id===tid);if(!t)return;
+async function myTaskDo(u,d,tid){if(HLOCK())return hlockMsg();const t=CFG.tasks.find(x=>x.id===tid);if(!t)return;
   dayObj(d).tasks[t.id]={emp:u.nom,uid:u.id,ts:Date.now()};saveDay(d);refresh();toast('✔ '+t.nom+' — fait')}
 function periodicHTML(s,z,inter){let h='';
   for(const[ty,tit,rng]of[['H',secT('H'),[monday(s),addD(monday(s),6)]],['M',secT('M')+' — '+MOIS[parse(s).getMonth()],monthBounds(s)]]){
@@ -1239,7 +1239,7 @@ function renderDay(){const s=curDay;$('#dPick').value=s;
   $('#dCons').innerHTML=consHTML(ZONE);
   $('#dTasks').querySelectorAll('.task[data-t]').forEach(el=>el.onclick=()=>clickTask(s,el.dataset.t));
 }
-function clickTask(s,tid){const t=CFG.tasks.find(x=>x.id===tid),r=rec(s,tid);
+function clickTask(s,tid){if(HLOCK())return hlockMsg();const t=CFG.tasks.find(x=>x.id===tid),r=rec(s,tid);
   if(r){return info(`<h2>${esc(t.nom)}</h2><p>${longD(s)}<br>${r.na?'Pas nécessaire':'Fait'} par <b>${esc(r.emp)}</b> à ${hhmm(r.ts)}</p>
     <div class="visa" style="width:100%;height:140px">${sigSVG(r.sig)}</div>
     <div class="row" style="margin-top:12px"><button class="btn danger" id="iDel">Annuler ce visa (admin)</button><span class="grow"></span><button class="btn" id="iClose">Fermer</button></div>`,
@@ -1319,7 +1319,7 @@ function tempMonthHTML(mo,inter){mo=(inter&&TMO)||mo;const F=CFG.frigos||[],SL=t
     ${inter?'<p class="meta" style="margin-top:8px">Toucher une case pour écrire la température (ou la corriger / l\'effacer).</p>':''}</div>`}
 function bindTempCells(root){root.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>{const cur=(TMO||(VIEW==='jour'?curDay:curWeek).slice(0,7)).split('-').map(Number);const d=new Date(cur[0],cur[1]-1+(+b.dataset.tm),1);TMO=d.getFullYear()+'-'+pad(d.getMonth()+1);refresh()});
   root.querySelectorAll('.tcell,td.tv[data-d]').forEach(td=>td.onclick=()=>clickTemp(td.dataset.d,td.dataset.f,td.dataset.sl))}
-async function clickTemp(s,fid,sl){const f=(CFG.frigos||[]).find(x=>x.id===fid);if(!f)return;const r=trec(s,fid,sl);
+async function clickTemp(s,fid,sl){if(HLOCK())return hlockMsg();const f=(CFG.frigos||[]).find(x=>x.id===fid);if(!f)return;const r=trec(s,fid,sl);
   info(`<h2>🌡 ${esc(f.nom)} — ${esc(sl)}</h2><p class="meta">${longD(s)} · ${esc(tLim(f))}</p>
     <label>Température (°C)</label><div class="row" style="gap:8px;align-items:center"><button type="button" class="btn" id="tNeg" style="font-size:26px;font-weight:800;min-width:96px;padding:8px 12px">− moins</button><input id="tV" class="tbig grow" inputmode="decimal" placeholder="${f.max<0?'ex : -18':'ex : 3,5'}" value="${r?String(r.v).replace('.',','):(f.max<0?'-':'')}" style="margin:0"></div>
     <p class="meta" style="margin-top:4px">${f.max<0?'Congélateur : le signe moins est déjà mis, il suffit de taper le chiffre (ex : 18 → -18).':'Pour une température négative, appuie sur « − moins ».'}</p>
@@ -1399,14 +1399,14 @@ async function ocrBL(img){const w=await Promise.race([ocrWorker(),new Promise((_
   const prep=(mode)=>new Promise(res=>{const i=new Image();i.onload=()=>{const k=Math.min(2,Math.max(1,1800/Math.max(i.width,i.height))),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);const x=c.getContext('2d');x.drawImage(i,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let j=0;j<a.length;j+=4){let v=(a[j]+a[j+1]+a[j+2])/3;v=mode==='clean'?(v<120?0:v>190?255:Math.round((v-120)*255/70)):Math.max(0,Math.min(255,Math.round((v-50)*255/130)));a[j]=a[j+1]=a[j+2]=v}x.putImageData(d,0,0);res(c.toDataURL('image/png'))};i.onerror=()=>res(img);i.src=img});
   let best={items:[],four:''};for(const mode of ['gray','clean']){const r=await w.recognize(await prep(mode));const o=blParse(r.data.text||'');if(o.items.length>best.items.length)best.items=o.items;if(o.four&&!best.four)best.four=o.four;if(best.items.length&&best.four)break}
   return best}
-async function recepSave(mo,s,st){const it=(st.items||[]).filter(x=>!isNaN(x.kg)&&x.kg>0).map(x=>x.u?{n:x.n||'Article',kg:x.kg,u:x.u}:{n:x.n||'Article',kg:x.kg});
+async function recepSave(mo,s,st){if(HLOCK())return hlockMsg();const it=(st.items||[]).filter(x=>!isNaN(x.kg)&&x.kg>0).map(x=>x.u?{n:x.n||'Article',kg:x.kg,u:x.u}:{n:x.n||'Article',kg:x.kg});
   if(!it.length&&!st.img)return toast('Prends le bon en photo ou indique au moins un article');
   const k=Math.round(it.reduce((a,x)=>a+(x.u?0:x.kg),0)*100)/100;
   const e={id:'r'+Date.now().toString(36),ts:Date.now(),date:s,four:(st.four||'').trim(),bl:'',cat:'Viandes fraîches',prod:it.map(x=>x.n).join(', '),tc:null,tcam:null,prop:true,emb:true,dlc:true,conf:true,act:'',kg:k,items:it,simple:1};
   if(st.img){const pid='rp'+Date.now().toString(36);await photoPut(pid,st.img);e.photo=pid}
   openSign({titre:'📦 Réception'+(it.length?' — '+it.length+' article(s)'+(k?', '+String(k).replace('.',',')+' kg':''):' — photo du bon'),sub:(e.four?e.four+' · ':'')+longD(s),done:sg=>{Object.assign(e,{emp:sg.emp,uid:sg.uid,sig:sg.sig});
     const kk=s.slice(0,7);(RCP[kk]=RCP[kk]||[]).push(e);saveRc(kk);refresh();toast('Réception enregistrée ✔')}})}
-function newRecep(mo,st){st=st||{};const s=curDay.slice(0,7)===mo?curDay:todayS();
+function newRecep(mo,st){if(HLOCK())return hlockMsg();st=st||{};const s=curDay.slice(0,7)===mo?curDay:todayS();
   if(!st.manual){info(`<h2>📦 Nouvelle réception — ${longD(s)}</h2><p class="meta">Prends le bon de livraison en photo : l'appli lit le fournisseur et chaque article avec ses kilos, puis tu n'as plus qu'à signer.</p>
     <button class="btn ok" id="rPh1" style="width:100%;font-size:20px;padding:18px">📸 Prendre la photo du bon</button>
     <div class="row" style="margin-top:12px"><button class="btn ghost" id="rMan">✏️ Saisir à la main</button><span class="grow"></span><button class="btn ghost" id="iClose">Annuler</button></div>`,
@@ -1416,7 +1416,7 @@ function newRecep(mo,st){st=st||{};const s=curDay.slice(0,7)===mo?curDay:todayS(
         try{const r=ai?await aiBL(img):await ocrBL(img);if(r){n.items=r.items||[];n.four=r.four||''}}catch(e){}
         toast(n.items.length?'✔ '+n.items.length+' article(s) lu(s)':'Bon enregistré en photo (lecture impossible)');recepSave(mo,s,n)}});return}
   st.manual=1;return newRecepManual(mo,st,s)}
-function newRecepManual(mo,st,s){const IT=(st.items&&st.items.length?st.items:[{n:'',kg:''}]);
+function newRecepManual(mo,st,s){if(HLOCK())return hlockMsg();const IT=(st.items&&st.items.length?st.items:[{n:'',kg:''}]);
   const row=i=>`<div class="rRow row" style="gap:6px;margin-bottom:6px"><input class="rN grow" placeholder="Article" value="${esc(i.n||'')}"><input class="rK" inputmode="decimal" placeholder="kg" style="width:84px" value="${esc(String(i.kg===''||i.kg==null?'':i.kg).replace('.',','))}"><button class="btn ghost sm rX" type="button">✕</button></div>`;
   info(`<h2>📦 Nouvelle réception — ${longD(s)}</h2>
     <label>Fournisseur<input id="rFo" list="rcFour2" value="${esc(st.four||'')}"></label><datalist id="rcFour2">${[...new Set(Object.values(RCP).flat().map(x=>x.four).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
@@ -1434,7 +1434,7 @@ function newRecepManual(mo,st,s){const IT=(st.items&&st.items.length?st.items:[{
       if(img){const ai=!!aiKey();toast(ai?'🤖 Lecture du bon…':'🔎 Lecture du bon… (quelques secondes)');try{const r=ai?await aiBL(img):await ocrBL(img);if(r&&(r.items.length||r.four)){if(r.items.length)n.items=r.items;if(r.four)n.four=r.four;n.ai=1;toast('✔ '+r.items.length+' article(s) lu(s) : vérifie')}else toast('Bon illisible : remplis à la main')}catch(e){toast('Lecture impossible : remplis à la main')}}
       newRecep(mo,n)};
     $('#rOk').onclick=()=>{const f=fo(),it=items();closeInfo();recepSave(mo,s,{items:it,four:f,img:st.img})}})}
-function newRecepFull(mo){const s=curDay.slice(0,7)===mo?curDay:todayS();
+function newRecepFull(mo){if(HLOCK())return hlockMsg();const s=curDay.slice(0,7)===mo?curDay:todayS();
   const L=CFG.users.filter(u=>u.hash),last=localStorage.getItem('pn_lastEmp');
   info(`<h2>📦 Nouvelle réception — ${longD(s)}</h2>
     <div class="row"><label class="grow">Fournisseur / transporteur<input id="rF" list="rcFour"></label><label class="grow">N° bon de livraison<input id="rB"></label></div>
@@ -1475,6 +1475,11 @@ let NORO=false;
 function closeInfo(){$('#mInfo').classList.add('hidden')}
 $('#mInfo').onclick=e=>{if(e.target.id==='mInfo')closeInfo()};
 window.__asU=()=>{try{if(localStorage.getItem('pn_tab')==='1')return null;const id=localStorage.getItem('pn_asU');return id?((CFG.users||[]).find(u=>u.id===id)||null):null}catch(e){return null}};
+/* accès à distance (téléphones) : consultation seulement pour l'hygiène tant que l'administrateur n'a pas débloqué */
+const HLOCK=()=>{try{if(localStorage.getItem('pn_tab')==='1'&&!(window.__asU&&window.__asU()))return false;return !(CFG&&CFG.remoteWrite)}catch(e){return false}};
+window.__hlock=HLOCK;/* remise en stock d'un plat : seulement la cuisine */
+const CAN_STOCK=()=>{try{if(localStorage.getItem('pn_kind')==='cuisine')return true;const o=window.__asU&&window.__asU();if(o&&window.__isSess&&window.__isSess(o))return true;const u=CUR_U();return !!(u&&(u.role==='chef'||(u.role!=='admin'&&poste(u)==='cuisine')))}catch(e){return false}};window.__canStock=CAN_STOCK;const stockMsg=()=>toast('🍳 Seule la cuisine peut remettre un plat en stock');
+const hlockMsg=()=>toast('📱 Pour l\'instant, l\'accès à distance sert uniquement à consulter. À valider sur la tablette de la cuisine.');
 function RESTRICT(){{const o=window.__asU&&window.__asU();if(o)return o.role!=='admin'}if(window.__tabOn&&window.__tabOn()){const q=window.__sesU();return !(q&&q.role==='admin')}let a=null;try{a=ACC()}catch(e){}if(!a||!a.user)return false;const u=(CFG.users||[]).find(x=>x.nom.trim().toLowerCase()===a.user);return!(u&&u.role==='admin')}
 let roPrev=null;function applyRestrict(){const r=RESTRICT(),ro=RO();document.body.classList.toggle('restricted',r);document.body.classList.toggle('readonly',ro);
   {const b=document.getElementById('roBar');if(b&&ro){const u=CUR_U(),nx=nextDuty(u);b.textContent='📱 Accès à distance : consultation seulement.'+(u&&u.role!=='boss'?(nx!=null?' Tu pourras pointer et tout utiliser à partir de '+pad(Math.floor(nx/60))+'h'+pad(nx%60)+'.':' Tu pourras pointer et tout utiliser pendant tes heures prévues au planning.'):' Tout se fait sur la tablette du restaurant.')}}
@@ -2538,6 +2543,7 @@ document.addEventListener('click',async e=>{if(e.__salle)return;const sec=e.targ
     toast('🍳 Cuisine : tu peux voir, mais les réservations et les chambres sont réservées à la salle');return}
   if(await salleAuth()){const ev=new MouseEvent('click',{bubbles:true,cancelable:true});ev.__salle=true;act.dispatchEvent(ev)}},true);
 function roModal(){const b=$('#mInfoBody');if(!b)return;b.querySelectorAll('input,select,textarea').forEach(e=>e.disabled=true);b.querySelectorAll('button').forEach(x=>{if(x.id==='iClose'||/Fermer|Annuler|^OK$|Plus tard|🖨/.test(x.textContent.trim()))return;x.style.display='none'});if(!b.querySelector('#roNote'))b.insertAdjacentHTML('afterbegin','<div id="roNote" style="background:#fef3c7;color:#92400e;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-weight:700">📱 Consultation seulement depuis le téléphone</div>')}
+['click','pointerdown'].forEach(ev=>document.addEventListener(ev,e=>{if(!HLOCK())return;const t=e.target.closest('#dTasks .task[data-t],#dTasks [data-tc],#wGrid [data-tc],.tcell,td.tv,[data-pf],#rcNew,#rcMan,#rPh1,#dlPhoto,[data-dsx]');if(t&&!t.closest('#mInfo')||(t&&t.matches('[data-pf]'))){e.preventDefault();e.stopPropagation();if(ev==='click')hlockMsg()}},true));
 ['click','pointerdown'].forEach(ev=>document.addEventListener(ev,e=>{if(!RO())return;const t=e.target.closest('.task,.tcell,td.tv,[data-pt],[data-mt],[data-ci],[data-cq],[data-fre],[data-room],[data-ht],[data-rs],[data-mf],[data-pf]');if(t&&!t.closest('#mInfo')){e.preventDefault();e.stopPropagation();if(ev==='click'){const v=t.closest('[data-ht]')||t.closest('[data-rs]')||t.closest('[data-room]');if(v&&v.dataset.ht)editHotel(v.dataset.ht);else if(v&&v.dataset.rs)editResa(v.dataset.rs);else if(v&&v.dataset.room)roomClick(v.dataset.room);else toast('📱 Consultation seulement : à faire sur la tablette')}}},true));
 const remoteNoPunch=()=>{if(window.__tabOn&&window.__tabOn())return false;return RESTRICT()};
 /* le chef peut pointer depuis son téléphone (lui seulement), même sans horaire prévu */
@@ -3902,7 +3908,7 @@ function build(){
  return `<div class="td-extra"><div class="td-xg">
  <div class="td-card"><h3>🎂 À préparer ce soir</h3>${spec.length?spec.map(r=>`<div class="td-ln"><span style="font-size:22px">${ic(r.note)}</span><b>${esc2(String(r.heure||'').replace(':','h'))}</b><span>${esc2(r.nom)} · ${esc2(r.nb||'?')} pers.</span><span class="meta" style="margin-left:auto;text-align:right">${esc2(r.note)}</span></div>`).join(''):'<div class="td-empty">Aucune demande spéciale (anniversaire, allergie, bébé…) dans les réservations du jour.</div>'}
   <div class="meta" style="margin-top:8px">Repéré automatiquement dans les notes des réservations.</div></div>
- <div class="td-card"><h3>🚫 Épuisé aujourd'hui</h3><div class="td-x86">${out.map((n,i)=>`<span>${esc2(n)}<u data-x86="${i}">✕</u></span>`).join('')||'<span style="background:#eef0ec;color:#6b7a70;font-weight:500">Rien d\'épuisé</span>'}</div>
+ <div class="td-card"><h3>🚫 Épuisé aujourd'hui</h3><div class="td-x86">${out.map((n,i)=>`<span>${esc2(n)}${CAN_STOCK()?`<u data-x86="${i}">✕</u>`:''}</span>`).join('')||'<span style="background:#eef0ec;color:#6b7a70;font-weight:500">Rien d\'épuisé</span>'}</div>
   <div class="td-xin"><input id="x86In" placeholder="Ex : Filets de perche" maxlength="40"><button id="x86Add">Ajouter</button></div>
   <div class="meta" style="margin-top:8px">Toute l'équipe voit d'un coup d'œil ce qu'on ne peut plus vendre.</div></div>
  <div class="td-card"><h3>📝 Note de relève</h3><textarea class="td-xnote" id="xNote" placeholder="Ce que l'équipe suivante doit savoir : machine à café en panne, client allergique ch. 3, livraison en retard…">${esc2(note)}</textarea><div class="meta" style="margin-top:6px" id="xNoteS">Enregistré automatiquement.</div></div>
@@ -3912,7 +3918,7 @@ function inject(){
  const cols=sec.querySelector('.td-cols');if(!cols)return;
  try{cols.insertAdjacentHTML('afterend',build())}catch(e){return}
  const T=todayS(),redo=()=>{sec.querySelector('.td-extra').remove();inject()};
- sec.querySelectorAll('[data-x86]').forEach(u=>u.onclick=()=>{CFG.out86[T].splice(+u.dataset.x86,1);save();redo()});
+ sec.querySelectorAll('[data-x86]').forEach(u=>u.onclick=()=>{if(!CAN_STOCK())return stockMsg();CFG.out86[T].splice(+u.dataset.x86,1);save();redo()});
  const add=()=>{const i=document.getElementById('x86In'),v=(i.value||'').trim();if(!v)return;(CFG.out86[T]=CFG.out86[T]||[]).push(v);save();redo()};
  const b=document.getElementById('x86Add');if(b)b.onclick=add;const i=document.getElementById('x86In');if(i)i.onkeydown=e=>{if(e.key==='Enter')add()};
  const n=document.getElementById('xNote');let t;if(n)n.oninput=()=>{clearTimeout(t);document.getElementById('xNoteS').textContent='…';t=setTimeout(()=>{CFG.relevee[T]=n.value;save();document.getElementById('xNoteS').textContent='Enregistré ✓'},500)};
@@ -4013,7 +4019,7 @@ const dlcLeft=iso=>Math.round((parse(iso)-parse(todayS()))/864e5);
 function dlcSuiviHTML(){const L=(CFG.dlcSuivi||[]).slice().sort((a,b)=>a.dlc.localeCompare(b.dlc));if(!L.length)return '';
  return `<div class="td-card" id="tdDlcS" style="margin-top:12px"><h3>📦 Produits à surveiller</h3>${L.map(x=>{const j=dlcLeft(x.dlc),c=j<0?'#b91c1c':j<=1?'#c2410c':'#166534',t=j<0?'⛔ périmé depuis '+(-j)+' j':j===0?'⚠ aujourd\'hui':j===1?'⚠ demain':'dans '+j+' j';
   return `<div class="row" style="gap:10px;align-items:center;padding:6px 0;border-bottom:1px dotted #d6d3c8">${x.img?`<img src="${x.img}" style="width:54px;height:54px;object-fit:cover;border-radius:8px">`:''}<div class="grow"><b>${e2(x.n)}</b>${x.lot?' <span class="meta">· '+e2(x.lot)+'</span>':''}<br><span style="color:${c};font-weight:700">DLC ${frs(x.dlc)} · ${t}</span></div><button class="btn danger sm" data-dsx="${x.id}">✕</button></div>`}).join('')}</div>`}
-async function dlcPhoto(){const me=(typeof chMyName==='function'&&chMyName())||'';const img=await takePhoto(me,'🏷 Étiquette du produit','Cadre l\'étiquette avec la date (DLC / à consommer avant le…).');if(!img)return;toast('🔎 Lecture de l\'étiquette… (quelques secondes)');
+async function dlcPhoto(){if(window.__hlock&&window.__hlock())return toast('📱 Pour l\'instant, l\'accès à distance sert uniquement à consulter. À valider sur la tablette de la cuisine.');const me=(typeof chMyName==='function'&&chMyName())||'';const img=await takePhoto(me,'🏷 Étiquette du produit','Cadre l\'étiquette avec la date (DLC / à consommer avant le…).');if(!img)return;toast('🔎 Lecture de l\'étiquette… (quelques secondes)');
  let r={n:'',dlc:''};try{r=await dlcRead(img)}catch(e){}
  const th=await dlcThumb(img);
  info(`<h2>🏷 Étiquette lue</h2>${th?`<img src="${th}" style="max-width:100%;max-height:160px;border-radius:10px;display:block;margin:0 auto 8px">`:''}${r.dlc?'':'<p class="meta" style="color:#c2410c">Date non lue : tape-la ci-dessous.</p>'}
@@ -4343,7 +4349,7 @@ window.bellRing=()=>{window.__bellRings=(window.__bellRings||0)+1;[0,1.7].forEac
 function sendOut(v){v=(v||'').trim();if(!v)return toast('Écris le nom du plat');const r=add({k:'out',txt:v});mineAdd(r.id);
  const T=todayS();CFG.out86=CFG.out86||{};const a=CFG.out86[T]=CFG.out86[T]||[];if(!a.some(x=>String(x).toLowerCase()===v.toLowerCase())){a.push(v);put('cfg',CFG)}
  toast('🔔 Salle prévenue : plus '+de(v)+v)}
-function sendBack(v){v=(v||'').trim();if(!v)return;const r=add({k:'back',txt:v});mineAdd(r.id);const T=todayS();CFG.out86=CFG.out86||{};const a=CFG.out86[T]||[];const i=a.findIndex(x=>String(x).toLowerCase()===v.toLowerCase());if(i>=0){a.splice(i,1);put('cfg',CFG)}toast('✅ Salle prévenue : '+v+' de nouveau disponible')}
+function sendBack(v){v=(v||'').trim();if(!v)return;if(!CAN_STOCK())return stockMsg();const r=add({k:'back',txt:v});mineAdd(r.id);const T=todayS();CFG.out86=CFG.out86||{};const a=CFG.out86[T]||[];const i=a.findIndex(x=>String(x).toLowerCase()===v.toLowerCase());if(i>=0){a.splice(i,1);put('cfg',CFG)}toast('✅ Salle prévenue : '+v+' de nouveau disponible')}
 function sendMsg(v){v=(v||'').trim();if(!v)return toast('Écris ton message');const r=add({k:'msg',txt:v});mineAdd(r.id);toast('🔔 Message envoyé à la salle')}
 function mineAdd(id){const a=mine();a.push(id);localStorage.setItem('pn_bellMine',JSON.stringify(a.slice(-40)))}
 function ack(id){add({k:'ack',of:id});drawBan()}
@@ -4353,7 +4359,7 @@ function openSend(){const A=all();const sent=A.filter(r=>r.k!=='ack'&&mine().inc
  NORO=true;info(`<h2>🔔 Prévenir la salle</h2>
  <label>Plat épuisé</label><div class="row" style="gap:6px"><input id="blOut" placeholder="ex. tiramisu" style="flex:1"><button class="btn ok" id="blOutGo">🚫 Plus de ça</button></div>
  ${recent.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${recent.map(x=>`<button class="btn sec sm" data-bq="${E(x)}">${E(x)}</button>`).join('')}</div>`:''}
- ${outNow.length?`<label style="margin-top:10px">Remis en stock</label><div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${outNow.map(x=>`<button class="btn ok sm" data-bk="${E(x)}">✅ ${E(x)} est de retour</button>`).join('')}</div>`:''}
+ ${outNow.length&&CAN_STOCK()?`<label style="margin-top:10px">Remis en stock</label><div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${outNow.map(x=>`<button class="btn ok sm" data-bk="${E(x)}">✅ ${E(x)} est de retour</button>`).join('')}</div>`:''}
  <label style="margin-top:10px">Message libre</label><textarea id="blTxt" rows="2" placeholder="ex. Table 5 prête, 10 min de retard sur les grillades" style="width:100%"></textarea><div class="row" style="margin-top:6px"><span class="grow"></span><button class="btn ok" id="blMsgGo">Envoyer 🔔</button></div>
  ${sent.length?`<div style="margin-top:10px;border-top:1px solid #e5e7eb;padding-top:8px"><b>Derniers envois</b>${sent.map(r=>{const a=ak.find(x=>x.of===r.id);return `<div style="padding:4px 0;font-size:15px">${hm(r.ts)} · ${E(txtOf(r))}<br><span class="meta">${a?'✔ Vu par '+E(a.nom)+' à '+hm(a.ts):'⏳ pas encore vu'}</span></div>`}).join('')}</div>`:''}
  <div class="row" style="margin-top:10px"><span class="grow"></span><button class="btn" id="iClose">Fermer</button></div>`,
@@ -4466,9 +4472,9 @@ setInterval(()=>{try{if(typeof CFG==='undefined'||!CFG||!CFG.users||!isK()){draw
  prevN=W?L.length:null;vWas=vNow}catch(e){}},20000);
 /* réglages */
 function injectCfg(){const p=document.getElementById('v-params');if(!p||document.getElementById('hygCfg'))return;const c=document.createElement('div');c.className='card';c.id='hygCfg';
- c.innerHTML=`<h2>🧼 Pack hygiène</h2><p class="meta">La tablette de la cuisine dit à voix haute ce qu'il reste à faire (nettoyage, températures, produits à date limite) à l'ouverture de chaque service, puis le répète. Les heures suivent le planning de Denis ; sans planning : 10h30 et 18h.</p><label>Rappels parlés sur cet appareil<select id="hygSel"><option value="auto">Automatique (tablette cuisine)</option><option value="1">Oui</option><option value="0">Non</option></select></label><label style="margin-top:10px">Répéter toutes les<select id="hygH"><option value="1">1 heure</option><option value="2">2 heures</option><option value="3">3 heures</option></select></label>`;
+ c.innerHTML=`<h2>🧼 Pack hygiène</h2><p class="meta">La tablette de la cuisine dit à voix haute ce qu'il reste à faire (nettoyage, températures, produits à date limite) à l'ouverture de chaque service, puis le répète. Les heures suivent le planning de Denis ; sans planning : 10h30 et 18h.</p><label>Rappels parlés sur cet appareil<select id="hygSel"><option value="auto">Automatique (tablette cuisine)</option><option value="1">Oui</option><option value="0">Non</option></select></label><label class="row" style="gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="hygRw" style="width:auto;transform:scale(1.3)"> <span><b>Autoriser la saisie à distance</b><br><span class="meta">Décoché : depuis un téléphone, on peut seulement consulter (nettoyage, températures, réception, DLC). Tout se fait sur la tablette de la cuisine. Coche quand tu veux débloquer.</span></span></label><label style="margin-top:10px">Répéter toutes les<select id="hygH"><option value="1">1 heure</option><option value="2">2 heures</option><option value="3">3 heures</option></select></label>`;
  const ref=document.getElementById('bellCfg')||document.getElementById('tabCfg');if(ref&&ref.parentNode)ref.parentNode.insertBefore(c,ref.nextSibling);else p.appendChild(c);
- const a=document.getElementById('hygSel');a.value=mode();a.onchange=()=>{if(a.value==='auto')localStorage.removeItem('pn_hyg');else localStorage.setItem('pn_hyg',a.value)};const h=document.getElementById('hygH');h.value=String(hours());h.onchange=()=>localStorage.setItem('pn_hygH',h.value)}
+ const a=document.getElementById('hygSel');a.value=mode();a.onchange=()=>{if(a.value==='auto')localStorage.removeItem('pn_hyg');else localStorage.setItem('pn_hyg',a.value)};const rw=document.getElementById('hygRw');rw.checked=!!CFG.remoteWrite;rw.onchange=()=>{CFG.remoteWrite=rw.checked?true:false;put('cfg',CFG);toast(rw.checked?'🔓 Saisie à distance autorisée':'🔒 Consultation seulement à distance')};const h=document.getElementById('hygH');h.value=String(hours());h.onchange=()=>localStorage.setItem('pn_hygH',h.value)}
 setInterval(()=>{try{injectCfg()}catch(e){}},2000);
 })();
 
@@ -4485,7 +4491,7 @@ function show(list){close();box=document.createElement('div');box.id='outRem';bo
  <div style="margin:8px 0">${list.map((n,i)=>`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:19px;font-weight:700;color:#13281d">🚫 Plus ${/^[aeiouyàâäéèêëîïôöùûüh]/i.test(String(n).trim())?"d'":'de '}${E(n)}<button data-rm="${i}" style="margin-left:auto;border:0;border-radius:10px;padding:8px 12px;background:#27a063;color:#fff;font:700 13px Inter,sans-serif">✔ Remis en stock</button></div>`).join('')}</div>
  <div style="text-align:right"><button id="outOk" style="border:0;border-radius:12px;padding:10px 20px;background:#0f3d2a;color:#fff;font:700 15px Inter,sans-serif">OK, compris</button></div></div>`;
  document.body.appendChild(box);document.getElementById('outOk').onclick=close;
- box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const T=todayS(),a=CFG.out86[T]||[],n=list[+b.dataset.rm],i=a.indexOf(n);if(i>=0){a.splice(i,1);put('cfg',CFG)}list.splice(+b.dataset.rm,1);toast('✔ '+n+' remis en stock');if(list.length)show(list);else close()});
+ box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(!CAN_STOCK())return stockMsg();const T=todayS(),a=CFG.out86[T]||[],n=list[+b.dataset.rm],i=a.indexOf(n);if(i>=0){a.splice(i,1);put('cfg',CFG)}list.splice(+b.dataset.rm,1);toast('✔ '+n+' remis en stock');if(list.length)show(list);else close()});
  try{window.bellRing&&0;const v=document.getElementById('veille');if(v)v.dispatchEvent(new Event('pointerdown'))}catch(e){}
  try{const c=new(window.AudioContext||window.webkitAudioContext)();const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,c.currentTime);g.gain.linearRampToValueAtTime(.3,c.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.9);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+1)}catch(e){}}
 function check(){try{if(typeof CFG==='undefined'||!CFG||!CFG.users)return;carry();const u=(typeof CUR_U==='function'&&CUR_U())||null;if(!u)return;
