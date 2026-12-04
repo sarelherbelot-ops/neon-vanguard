@@ -4254,6 +4254,18 @@ const _p=window.punch;window.punch=async function(uid){if(localStorage.getItem('
 /* démarrage + surveillance */
 setInterval(()=>{try{if(!CFG||!CFG.users)return;if(!snapOk&&(active()||remoteActor()))snapAll();
  if(active()){if(SES&&Date.now()-SES.ts>14*36e5&&!(FIX()&&(userById(SES.uid)||{}).role!=='admin')){SES=null;saveS()}if(!SES&&!ov)lockUI();drawPill()}else{if(ov){ov.remove();ov=null}drawPill()}}catch(e){}},1500);
+/* paragraphe simple : cette tablette = sessions */
+function tabSimple(){const p=document.getElementById('v-params');if(!p)return;let c=document.getElementById('tabSimple');
+ const on=TAB(),flag=localStorage.getItem('pn_tab')==='1';let acc=null;try{acc=JSON.parse(localStorage.getItem('pn_acc')||'null')}catch(e){}
+ const st=on?'<b style="color:#15803d">✔ Sessions actives sur cette tablette.</b> Quand quelqu\'un pointe son départ, la tablette se verrouille et chacun se reconnecte avec son mot de passe.':flag&&acc&&acc.user?'<b style="color:#c2410c">⚠ Case cochée, mais cet appareil est connecté avec un compte personnel ('+E(acc.user)+').</b> Il ne peut donc pas être la tablette du restaurant : déconnecte ce compte (Réglages ▸ Sauvegarde en ligne), puis reviens ici.':'<b style="color:#c2410c">Sessions désactivées sur cet appareil.</b> Appuie sur le bouton pour que la tablette se verrouille au départ pointé et que chacun se connecte avec son mot de passe.';
+ const key=(on?'1':'0')+(flag?'1':'0')+(acc&&acc.user||'');if(c&&c.dataset.k===key)return;
+ if(!c){c=document.createElement('div');c.className='card';c.id='tabSimple';const f=p.querySelector('.card');if(f)p.insertBefore(c,f);else p.appendChild(c)}
+ c.dataset.k=key;
+ c.innerHTML='<h2>📟 Cette tablette · sessions</h2><p class="meta" style="font-size:15px;color:var(--ink)">'+st+'</p><div class="row" style="gap:8px;flex-wrap:wrap">'+(on?'<button class="btn sec" id="tsOff">Désactiver les sessions</button><button class="btn ok" id="tsLock">🔒 Verrouiller maintenant</button>':'<button class="btn ok" id="tsOn">✔ Activer les sessions sur cette tablette</button>')+'</div>';
+ const o=document.getElementById('tsOn');if(o)o.onclick=()=>{if(!allU().length)return toast('Il faut au moins une personne avec un mot de passe');const me=CUR_U();localStorage.setItem('pn_tab','1');localStorage.setItem('pn_cmdTs',String(Date.now()));SES=me&&me.id?{uid:me.id,ts:Date.now()}:null;saveS();try{snapAll()}catch(e){}drawPill();const t=document.getElementById('tabOn');if(t)t.checked=TAB();toast(TAB()?'Sessions activées sur cette tablette':'Impossible : un compte personnel est connecté sur cet appareil');tabSimple()};
+ const f=document.getElementById('tsOff');if(f)f.onclick=async()=>{const a=await askAuth('Désactiver les sessions',['admin']);if(!a)return;localStorage.removeItem('pn_tab');SES=null;saveS();if(ov){ov.remove();ov=null}drawPill();const t=document.getElementById('tabOn');if(t)t.checked=false;toast('Sessions désactivées');tabSimple()};
+ const l=document.getElementById('tsLock');if(l)l.onclick=()=>{window.__admLock=true;try{lockNow('🔒 Tablette verrouillée')}finally{window.__admLock=false}}}
+setInterval(()=>{try{tabSimple()}catch(e){}},1500);
 /* réglage */
 function inject(){const p=document.getElementById('v-params');if(!p||document.getElementById('tabCfg'))return;const c=document.createElement('div');c.className='card';c.id='tabCfg';
  c.innerHTML=`<h2>🔐 Connexion sur la tablette</h2><p class="meta">À activer seulement sur la tablette du restaurant : chacun se connecte avec son mot de passe, la tablette se verrouille dès qu'il pointe son départ, et les actions de chacun sont notées.</p>
