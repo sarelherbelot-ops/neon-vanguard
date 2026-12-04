@@ -4421,6 +4421,7 @@ function speakNet(msg){try{const q=String(msg).slice(0,190);const au=new Audio('
 function speakMsg(t){try{if(!t)return;const msg='Message de la salle : '+t;window.__kmSaid=(window.__kmSaid||[]).concat([msg]);if(window.Android&&typeof window.Android.speak==='function'){window.Android.speak(msg);return}
  const ss=window.speechSynthesis;if(!ss||typeof SpeechSynthesisUtterance==='undefined')return speakNet(msg);let st=false;ss.cancel();const u=new SpeechSynthesisUtterance(msg);u.lang='fr-FR';u.rate=.95;u.volume=1;const v=(ss.getVoices()||[]).find(v=>/^fr/i.test(v.lang));if(v)u.voice=v;u.onstart=()=>{st=true};u.onerror=()=>{if(!st){st=true;speakNet(msg)}};ss.speak(u);setTimeout(()=>{if(!st){st=true;try{ss.cancel()}catch(e){}speakNet(msg)}},1500)}catch(e){try{speakNet('Message de la salle : '+t)}catch(x){}}}
 window.__speakMsg=speakMsg;
+let __unl=0;const __unlock=()=>{if(__unl)return;__unl=1;try{const ss=window.speechSynthesis;if(ss&&typeof SpeechSynthesisUtterance!=='undefined'){const u=new SpeechSynthesisUtterance(' ');u.volume=0;ss.speak(u)}}catch(e){}};['pointerdown','touchstart','click','keydown'].forEach(ev=>document.addEventListener(ev,__unlock,{capture:true,passive:true}));
 function sendKmsg(v){v=(v||'').trim();if(!v)return toast('Écris ton message');const r=add({k:'kmsg',txt:v});mineAdd(r.id);toast('🔔 Message envoyé à la cuisine')}
 function openKmsg(){const A=all(),ak=A.filter(r=>r.k==='ack'),sent=A.filter(r=>r.k==='kmsg'&&mine().includes(r.id)).slice(-4).reverse();
  NORO=true;info(`<h2>💬 Message à la cuisine</h2><p class="meta">La cuisine entend une sonnerie puis le message lu à voix haute.</p>
@@ -4436,8 +4437,8 @@ let ban=null;
 function drawBan(){const ak=acked(),seen=ls('pn_bellSeen',0);const okR=r=>r.k!=='ack'&&!ak.has(r.id)&&((r.k!=='arr'&&r.k!=='resa')||Date.now()-r.ts<20000)&&Date.now()-r.ts<12*36e5&&(!(typeof cloudOn==='function'&&cloudOn())||!mine().includes(r.id));const rS=isRecv(),rK=window.__isRecvK?window.__isRecvK():false;const P=(rS||rK)?all().filter(r=>okR(r)&&((r.k==='arr'||r.k==='resa'||r.k==='kmsg')?rK:rS)):[];
  if(!P.length){if(ban){ban.remove();ban=null}return P}
  if(!ban){ban=document.createElement('div');ban.id='blBan';document.body.appendChild(ban)}
- const h=P.map(r=>`<div class="bn"><div><b>🔔 ${r.k==='kmsg'?'SALLE · MESSAGE':r.k==='arr'?'SALLE · CLIENT ARRIVÉ':r.k==='resa'?'SALLE · NOUVELLE RÉSERVATION':'CUISINE'} · ${hm(r.ts)}${r.nom?' · '+E(r.nom):''}</b><span>${E(txtOf(r))}</span></div>${(r.k==='arr'||r.k==='resa')?'':`<button data-ak="${r.id}">Vu / OK</button>`}</div>`).join('');
- if(ban.dataset.h!==h){ban.dataset.h=h;ban.innerHTML=h;ban.querySelectorAll('[data-ak]').forEach(b=>b.onclick=()=>ack(b.dataset.ak))}
+ const h=P.map(r=>`<div class="bn"><div><b>🔔 ${r.k==='kmsg'?'SALLE · MESSAGE':r.k==='arr'?'SALLE · CLIENT ARRIVÉ':r.k==='resa'?'SALLE · NOUVELLE RÉSERVATION':'CUISINE'} · ${hm(r.ts)}${r.nom?' · '+E(r.nom):''}</b><span>${E(txtOf(r))}</span></div>${r.k==='kmsg'?`<button data-sp="${r.id}" style="background:#b45309;margin-left:auto">🔊 Écouter</button>`:''}${(r.k==='arr'||r.k==='resa')?'':`<button data-ak="${r.id}">Vu / OK</button>`}</div>`).join('');
+ if(ban.dataset.h!==h){ban.dataset.h=h;ban.innerHTML=h;ban.querySelectorAll('[data-ak]').forEach(b=>b.onclick=()=>ack(b.dataset.ak));ban.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{const r=all().find(x=>x.id===b.dataset.sp);if(r)speakMsg(txtOf(r))})}
  return P}
 let lastRing=0;
 setInterval(()=>{try{if(typeof CFG==='undefined'||!CFG||!CFG.users)return;showBtn();
