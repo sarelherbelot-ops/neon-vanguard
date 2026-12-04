@@ -4428,6 +4428,28 @@ window.__isRecvK=isRecvK;
 const rsSnap={};const rsScan=()=>{try{for(const mo in RSV)for(const r of RSV[mo]||[])rsSnap[r.id]=r.etat||''}catch(e){}};setInterval(rsScan,1500);setTimeout(rsScan,3000);
 const _saveRs=saveRs;saveRs=function(mo){let hit=[];try{const T=todayS();hit=(RSV[mo]||[]).filter(r=>r.etat==='arrive'&&rsSnap[r.id]!=='arrive'&&Date.now()-(r.mod||0)<10000&&r.date===T)}catch(e){}
  const x=_saveRs.apply(this,arguments);hit.forEach(r=>{try{rsSnap[r.id]='arrive';const n=+r.nb||0;const rec=add({k:'arr',txt:'Client arrivé · '+n+' personne'+(n>1?'s':'')+(r.nom?' · '+r.nom:''),nb:n,cn:r.nom||''});mineAdd(rec.id);toast('🔔 Cuisine prévenue : client arrivé, '+n+' personne'+(n>1?'s':''))}catch(e){}});return x};
+window.__bell={sendOut,sendBack,openSend};
+/* tablette de la cuisine : panneau « Aujourd'hui en cuisine » (couverts, plat du jour, épuisés) */
+(()=>{const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const isKit=()=>{try{if(localStorage.getItem('pn_kind')==='cuisine')return true;const q=(window.__sesU&&window.__sesU())||(window.__asU&&window.__asU());return !!(q&&window.__isSess&&window.__isSess(q)&&innerWidth>=700)}catch(e){return false}};
+ const st=document.createElement('style');st.textContent='#kitToday{background:#fff;border:1px solid #e3e8e2;border-radius:18px;padding:14px 16px;margin:0 0 14px;box-shadow:0 2px 10px rgba(15,61,42,.06)}#kitToday h3{margin:0 0 10px;font:700 13px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#5f6f64}#kitToday .kg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}#kitToday .kc{background:#f6f8f5;border-radius:14px;padding:12px 14px}#kitToday .kc b.big{font:700 40px Georgia,serif;color:#0f3d2a;line-height:1}#kitToday .m{color:#5f6f64;font-size:14px;margin-top:4px}#kitToday .pm{display:flex;align-items:center;gap:10px;margin-top:8px}#kitToday .pm button{border:0;border-radius:12px;width:46px;height:46px;font-size:24px;font-weight:700;background:#e8efe9;color:#0f3d2a}#kitToday .pm button.p{background:#27a063;color:#fff}#kitToday .ch{display:inline-flex;align-items:center;gap:8px;background:#fee2e2;color:#991b1b;border-radius:999px;padding:8px 14px;font-weight:700;margin:4px 6px 0 0}#kitToday .ch u{text-decoration:none;cursor:pointer;background:#fff;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center}#kitToday .ad{display:flex;gap:8px;margin-top:10px}#kitToday .ad input{flex:1;font-size:17px;padding:12px;border:1px solid #cfd8cf;border-radius:12px}#kitToday .ad button{border:0;border-radius:12px;padding:0 18px;font:700 16px Inter,sans-serif;background:#c2410c;color:#fff}';document.head.appendChild(st);
+ const draw=()=>{const v=document.getElementById('v-jour');if(!v||typeof CFG==='undefined'||!CFG||!CFG.users)return;let c=document.getElementById('kitToday');
+  if(!isKit()){if(c)c.remove();return}
+  if(v.classList.contains('hidden'))return;
+  const T=todayS(),rs=resaOf(T).filter(r=>r.etat!=='annule'),cov=rs.reduce((a,r)=>a+(+r.nb||0),0),pj=(((CFG.pdj||{})[monday(T)]||{}).j||{})[wd(T)],sold=(CFG.pdjSold||{})[T]||0,out=(CFG.out86||{})[T]||[];
+  const h='<h3>Aujourd\'hui en cuisine</h3><div class="kg"><div class="kc"><b class="big">'+cov+'</b><div class="m">couvert'+(cov>1?'s':'')+' réservé'+(cov>1?'s':'')+' · '+rs.length+' réservation'+(rs.length>1?'s':'')+'</div></div>'
+   +'<div class="kc"><div style="font-weight:700;font-size:16px">🍲 Plat du jour</div>'+(pj&&pj.plat?'<div style="font-size:18px;margin-top:2px">'+esc(pj.plat)+'</div><div class="pm"><button id="ktM">−</button><div><b class="big" style="font-size:34px">'+sold+'</b> <span class="m">vendu'+(sold>1?'s':'')+'</span></div><button class="p" id="ktP">+</button></div>':'<div class="m">Pas de plat du jour défini</div>')+'</div></div>'
+   +'<div style="margin-top:12px"><div style="font-weight:700;font-size:16px">🚫 Épuisé aujourd\'hui</div><div>'+(out.length?out.map((n,i)=>'<span class="ch">'+esc(n)+'<u data-kx="'+i+'">✕</u></span>').join(''):'<div class="m">Rien d\'épuisé pour le moment.</div>')+'</div>'
+   +'<div class="ad"><input id="ktIn" placeholder="Plus de… (ex. tiramisu)" maxlength="40"><button id="ktGo">🚫 Épuisé · prévenir la salle</button></div></div>';
+  if(!c){c=document.createElement('div');c.id='kitToday';v.insertBefore(c,v.firstChild)}
+  if(c.dataset.h===h)return;const keep=c.querySelector('#ktIn')?c.querySelector('#ktIn').value:'';const focus=document.activeElement&&document.activeElement.id==='ktIn';if(focus&&keep)return;
+  c.dataset.h=h;c.innerHTML=h;const inp=c.querySelector('#ktIn');if(inp)inp.value=keep;
+  const ch=d=>{CFG.pdjSold=CFG.pdjSold||{};CFG.pdjSold[T]=Math.max(0,(CFG.pdjSold[T]||0)+d);try{put('cfg',CFG)}catch(e){}draw()};
+  const m=c.querySelector('#ktM'),p=c.querySelector('#ktP');if(m)m.onclick=()=>ch(-1);if(p)p.onclick=()=>ch(1);
+  c.querySelector('#ktGo').onclick=()=>{const x=c.querySelector('#ktIn').value.trim();if(!x)return toast('Écris le nom du plat');window.__bell.sendOut(x);c.querySelector('#ktIn').value='';draw()};
+  c.querySelector('#ktIn').onkeydown=e=>{if(e.key==='Enter')c.querySelector('#ktGo').click()};
+  c.querySelectorAll('[data-kx]').forEach(u=>u.onclick=()=>{const n=((CFG.out86||{})[T]||[])[+u.dataset.kx];if(n!=null){window.__bell.sendBack(n);draw()}})};
+ setInterval(()=>{try{draw()}catch(e){}},1500)})();
 window.__resaNew=r=>{try{if(!r||r.date!==todayS())return;const n=+r.nb||0;const rec=add({k:'resa',txt:'Nouvelle réservation · '+n+' personne'+(n>1?'s':'')+(r.heure?' à '+String(r.heure).replace(':','h'):'')+(r.nom?' · '+r.nom:''),nb:n,cn:r.nom||''});mineAdd(rec.id);toast('🔔 Cuisine prévenue : nouvelle réservation')}catch(e){}};
 })();
 
