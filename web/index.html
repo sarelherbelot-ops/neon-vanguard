@@ -4173,6 +4173,10 @@ const st=document.createElement('style');st.textContent=`
 #lockScr .go{margin-top:14px;display:inline-block;background:#d9b86c;color:#0f3d2a;font-weight:800;font-size:20px;border:0;border-radius:14px;padding:12px 44px;cursor:pointer}
 #lockScr .er{color:#ffb4a8;min-height:22px;margin-top:8px;font-size:16px}
 body.typing #blBtn,body.typing #kmBtn{display:none!important}
+@media(max-width:899px){#blBtn .lbl,#kmBtn .lbl{display:none}#blBtn,#kmBtn{width:50px;height:50px;padding:0!important;font-size:22px!important;right:10px!important;bottom:14px!important;opacity:.9}}
+@media(max-width:899px){main{padding-bottom:84px!important}}
+main input[type=checkbox]{width:22px;height:22px;accent-color:#0f3d2a}
+[data-ci]{width:26px!important;height:26px!important}
 #sesPill{position:static;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-start;width:100%;order:9}
 #sesPill button{border:0;border-radius:12px;padding:8px 11px;font-size:13px;font-weight:700;cursor:pointer;text-align:left;line-height:1.2}
 body.wide #sesPill button,header #sesPill button{flex:0 1 auto}
@@ -4417,7 +4421,7 @@ const st=document.createElement('style');st.textContent=`#blBtn{position:fixed;r
 #blBan .bn b{display:block;font-size:12px;letter-spacing:.12em;color:#8a6a14}#blBan .bn span{font-size:20px;font-weight:700;color:#13281d}
 #blBan .bn button{margin-left:auto;border:0;border-radius:12px;padding:12px 18px;font:700 16px Inter,sans-serif;background:#27a063;color:#fff;white-space:nowrap}
 @keyframes blIn{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}`;document.head.appendChild(st);
-const btn=document.createElement('button');btn.id='blBtn';btn.textContent='🔔 Prévenir la salle';btn.onclick=openSend;document.body.appendChild(btn);
+const btn=document.createElement('button');btn.id='blBtn';btn.innerHTML='🔔<span class="lbl"> Prévenir la salle</span>';btn.setAttribute('aria-label','Prévenir la salle');btn.onclick=openSend;document.body.appendChild(btn);
 const isRecv=()=>{const m=localStorage.getItem('pn_bellRecv');if(m==='1')return true;if(m==='0')return false;const u=(typeof CUR_U==='function'&&CUR_U())||null;const phoneAcc=!!(ls('pn_acc',null)||{}).user;
  return (localStorage.getItem('pn_tab')==='1'&&!phoneAcc)||!!(u&&u.role==='admin')||(typeof MAIN==='function'&&MAIN()&&!phoneAcc&&innerWidth<700)};
 function injectCfg(){const p=document.getElementById('v-params');if(!p||document.getElementById('bellCfg'))return;const c=document.createElement('div');c.className='card';c.id='bellCfg';
@@ -4445,7 +4449,7 @@ function openKmsg(){const A=all(),ak=A.filter(r=>r.k==='ack'),sent=A.filter(r=>r
  ${sent.length?`<div style="margin-top:10px;border-top:1px solid #e5e7eb;padding-top:8px"><b>Derniers envois</b>${sent.map(r=>{const a=ak.find(x=>x.of===r.id);return `<div style="padding:4px 0;font-size:15px">${hm(r.ts)} · ${E(txtOf(r))}<br><span class="meta">${a?'✔ Vu par '+E(a.nom)+' à '+hm(a.ts):'⏳ pas encore vu'}</span></div>`}).join('')}</div>`:''}
  <div class="row" style="margin-top:10px"><span class="grow"></span><button class="btn" id="iClose">Fermer</button></div>`,
  ()=>{setTimeout(()=>{NORO=false},0);document.getElementById('kmGo').onclick=()=>{sendKmsg(document.getElementById('kmTxt').value);closeInfo()};let tb=0;document.querySelectorAll('[data-kt]').forEach(b=>b.onclick=()=>{tb=tb==+b.dataset.kt?0:+b.dataset.kt;document.querySelectorAll('[data-kt]').forEach(x=>{x.style.background=+x.dataset.kt===tb?'#b45309':'';x.style.color=+x.dataset.kt===tb?'#fff':''})});document.querySelectorAll('[data-kp]').forEach(b=>b.onclick=()=>{const i=+b.dataset.kp,p=KMP[i-1];if(p[1]&&!tb)return toast('Choisis d\'abord la table');const keys=['km_msg'].concat(tb?['km_t'+tb]:[],['km_p'+i]);sendKmsg((tb?'Table '+tb+' : ':'')+p[0],keys);closeInfo()})})}
-const kbtn=document.createElement('button');kbtn.id='kmBtn';kbtn.textContent='💬 Message cuisine';kbtn.onclick=openKmsg;kbtn.style.cssText='position:fixed;right:14px;bottom:78px;z-index:57;border:0;border-radius:999px;padding:13px 18px;font:700 15px Inter,sans-serif;background:#b45309;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.3);display:none';document.body.appendChild(kbtn);
+const kbtn=document.createElement('button');kbtn.id='kmBtn';kbtn.innerHTML='💬<span class="lbl"> Message cuisine</span>';kbtn.setAttribute('aria-label','Message à la cuisine');kbtn.onclick=openKmsg;kbtn.style.cssText='position:fixed;right:14px;bottom:78px;z-index:57;border:0;border-radius:999px;padding:13px 18px;font:700 15px Inter,sans-serif;background:#b45309;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.3);display:none';document.body.appendChild(kbtn);
 setInterval(()=>{try{const ok=typeof CFG!=='undefined'&&CFG&&CFG.users&&!CAN_STOCK()&&!(window.__isRecvK&&window.__isRecvK()&&localStorage.getItem('pn_kind')==='cuisine')&&!document.getElementById('veille')&&!document.getElementById('lockScr');kbtn.style.display=ok?'block':'none'}catch(e){}},1500);
 let ban=null;
 function drawBan(){const ak=acked(),seen=ls('pn_bellSeen',0);const okR=r=>r.k!=='ack'&&!ak.has(r.id)&&((r.k!=='arr'&&r.k!=='resa')||Date.now()-r.ts<20000)&&Date.now()-r.ts<12*36e5&&(!(typeof cloudOn==='function'&&cloudOn())||!mine().includes(r.id));const rS=isRecv(),rK=window.__isRecvK?window.__isRecvK():false;const P=(rS||rK)?all().filter(r=>okR(r)&&((r.k==='arr'||r.k==='resa'||r.k==='kmsg')?rK:rS)):[];
