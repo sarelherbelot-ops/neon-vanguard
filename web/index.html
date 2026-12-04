@@ -3999,9 +3999,33 @@ const DLC0=[['Sauce maison',3],['Viande hachée crue',1],['Fond de veau',5],['Sa
 const dl=()=>{if(!CFG.dlc||!CFG.dlc.length){CFG.dlc=DLC0.map(x=>({n:x[0],j:x[1]}));save()}return CFG.dlc};
 const frs=s=>{const d=parse(s);return p2(d.getDate())+'.'+p2(d.getMonth()+1)+'.'+String(d.getFullYear()).slice(2)};
 function labelHTML(p,T,who,j){return `<div class="dlc-l"><div class="n">${e2(p)}</div><div class="d">Ouvert / préparé le <b>${frs(T)}</b>${who?' · '+e2(who):''}</div><div class="u">À utiliser avant le ${frs(addD(T,j))}</div></div>`}
-function dlcHTML(){return `<div class="td-card" id="tdDlc"><h3>🏷 Étiquettes de date limite</h3><div class="meta">Touche un produit : l'étiquette s'imprime avec la bonne date.</div>
+/* ---- DLC : photo de l'étiquette d'un produit, lecture automatique, inscription directe ---- */
+const DLCKW=/(dlc|ddm|bbd|exp|use by|best before|consommer|jusqu|avant le|utiliser avant|mhd|dluo)/i;
+function dlcDates(txt){const out=[],re=/(\b\d{1,2})\s*[.\/\-]\s*(\d{1,2})\s*[.\/\-]\s*(\d{4}|\d{2})\b/g;(txt||'').split(/\n/).forEach(l=>{re.lastIndex=0;let m;while((m=re.exec(l))){let d=+m[1],mo=+m[2],y=+m[3];if(y<100)y+=2000;if(d<1||d>31||mo<1||mo>12||y<2024||y>2040)continue;out.push({iso:y+'-'+p2(mo)+'-'+p2(d),kw:DLCKW.test(l)})}});return out}
+function dlcPick(txt){const D=dlcDates(txt);if(!D.length)return '';const k=D.filter(x=>x.kw);return k.length?k[0].iso:D.map(x=>x.iso).sort().pop()}
+function dlcName(txt){const bad=/(dlc|ddm|bbd|exp|lot|kg|prix|chf|eur|tel|www|@|net|poids|consommer|jusqu|avant|conserv|temp|origine|ean|\d{5,})/i;for(const l of (txt||'').split(/\n/)){const t=l.replace(/[^A-Za-zÀ-ÿ' -]/g,' ').replace(/\s+/g,' ').trim();if(t.length>=4&&/[A-Za-zÀ-ÿ]{4}/.test(t)&&!bad.test(l)){return t.charAt(0).toUpperCase()+t.slice(1).toLowerCase().slice(0,30)}}return ''}
+async function dlcRead(img){const w=await Promise.race([ocrWorker(),new Promise((_,ko)=>setTimeout(()=>ko(new Error('délai')),120000))]);await w.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'11'});
+ const prep=mode=>new Promise(res=>{const i=new Image();i.onload=()=>{const k=Math.min(2,Math.max(1,1800/Math.max(i.width,i.height))),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);const x=c.getContext('2d');x.drawImage(i,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let j=0;j<a.length;j+=4){let v=(a[j]+a[j+1]+a[j+2])/3;v=mode==='clean'?(v<120?0:v>190?255:Math.round((v-120)*255/70)):v;a[j]=a[j+1]=a[j+2]=v}x.putImageData(d,0,0);res(c)};i.src=img});
+ let best={n:'',dlc:'',txt:''};for(const mode of ['gray','clean']){const r=await w.recognize(await prep(mode));const t=r.data.text||'';const o={n:dlcName(t),dlc:dlcPick(t),txt:t};if(o.dlc&&!best.dlc)best.dlc=o.dlc;if(o.n&&!best.n)best.n=o.n;if(!best.txt)best.txt=t;if(best.dlc&&best.n)break}return best}
+window.__dlcParse={dates:dlcDates,pick:dlcPick,name:dlcName,read:dlcRead};
+const dlcThumb=img=>new Promise(res=>{const i=new Image();i.onload=()=>{const k=Math.min(1,320/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.6))};i.onerror=()=>res('');i.src=img});
+const dlcLeft=iso=>Math.round((parse(iso)-parse(todayS()))/864e5);
+function dlcSuiviHTML(){const L=(CFG.dlcSuivi||[]).slice().sort((a,b)=>a.dlc.localeCompare(b.dlc));if(!L.length)return '';
+ return `<div class="td-card" id="tdDlcS" style="margin-top:12px"><h3>📦 Produits à surveiller</h3>${L.map(x=>{const j=dlcLeft(x.dlc),c=j<0?'#b91c1c':j<=1?'#c2410c':'#166534',t=j<0?'⛔ périmé depuis '+(-j)+' j':j===0?'⚠ aujourd\'hui':j===1?'⚠ demain':'dans '+j+' j';
+  return `<div class="row" style="gap:10px;align-items:center;padding:6px 0;border-bottom:1px dotted #d6d3c8">${x.img?`<img src="${x.img}" style="width:54px;height:54px;object-fit:cover;border-radius:8px">`:''}<div class="grow"><b>${e2(x.n)}</b>${x.lot?' <span class="meta">· '+e2(x.lot)+'</span>':''}<br><span style="color:${c};font-weight:700">DLC ${frs(x.dlc)} · ${t}</span></div><button class="btn danger sm" data-dsx="${x.id}">✕</button></div>`}).join('')}</div>`}
+async function dlcPhoto(){const me=(typeof chMyName==='function'&&chMyName())||'';const img=await takePhoto(me,'🏷 Étiquette du produit','Cadre l\'étiquette avec la date (DLC / à consommer avant le…).');if(!img)return;toast('🔎 Lecture de l\'étiquette… (quelques secondes)');
+ let r={n:'',dlc:''};try{r=await dlcRead(img)}catch(e){}
+ const th=await dlcThumb(img);
+ info(`<h2>🏷 Étiquette lue</h2>${th?`<img src="${th}" style="max-width:100%;max-height:160px;border-radius:10px;display:block;margin:0 auto 8px">`:''}${r.dlc?'':'<p class="meta" style="color:#c2410c">Date non lue : tape-la ci-dessous.</p>'}
+  <label>Produit</label><input id="dpN" value="${e2(r.n)}" maxlength="40" placeholder="ex. Crème fraîche">
+  <label>Date limite (DLC)</label><input id="dpD" type="date" value="${r.dlc||''}">
+  <label>N° de lot (facultatif)</label><input id="dpL" maxlength="30">
+  <div class="row" style="margin-top:12px"><button class="btn" id="iClose">Annuler</button><span class="grow"></span><button class="btn ok" id="dpOk">✔ Inscrire</button></div>`,
+ ()=>{$('#dpOk').onclick=()=>{const n=$('#dpN').value.trim(),d=$('#dpD').value;if(!n)return toast('Écris le nom du produit');if(!d)return toast('Indique la date limite');
+  CFG.dlcSuivi=(CFG.dlcSuivi||[]).filter(x=>dlcLeft(x.dlc)>-15);CFG.dlcSuivi.push({id:'d'+Date.now().toString(36),n,dlc:d,lot:$('#dpL').value.trim(),by:me,ts:Date.now(),img:th});CFG.dlcSuivi=CFG.dlcSuivi.slice(-60);save();closeInfo();redrawD();toast('✔ '+n+' inscrit : DLC '+frs(d))}})}
+function dlcHTML(){return `<div class="td-card" id="tdDlc"><h3>🏷 Étiquettes de date limite</h3><button class="btn ok" id="dlPhoto" style="width:100%;margin:6px 0 10px;font-size:17px;padding:14px">📷 Photographier une étiquette</button><div class="meta">Touche un produit : l'étiquette s'imprime avec la bonne date.</div>
  <div class="td-chp">${dl().map((p,i)=>`<button data-dl="${i}">${e2(p.n)}<small>${p.j} j</small></button>`).join('')}</div>
- <div class="td-xin" style="margin-top:12px"><input id="dlN" placeholder="Nouveau produit" maxlength="30"><input id="dlJ" type="number" min="1" max="30" value="3" style="max-width:70px"><button id="dlAdd">+</button></div></div>`}
+ <div class="td-xin" style="margin-top:12px"><input id="dlN" placeholder="Nouveau produit" maxlength="30"><input id="dlJ" type="number" min="1" max="30" value="3" style="max-width:70px"><button id="dlAdd">+</button></div></div>${dlcSuiviHTML()}`}
 function dlcModal(i){const p=dl()[i],T=todayS(),me=(typeof chMyName==='function'&&chMyName())||'';let n=4;
  const draw=()=>{const j=Math.max(1,+$('#dlJ2').value||p.j);$('#dlPrev').innerHTML=labelHTML(p.n,T,$('#dlWho').value.trim(),j);$('#dlNb').textContent=n};
  info(`<h2>🏷 ${e2(p.n)}</h2><div id="dlPrev"></div>
@@ -4012,7 +4036,7 @@ function dlcModal(i){const p=dl()[i],T=todayS(),me=(typeof chMyName==='function'
   $('#dlDel').onclick=()=>{CFG.dlc.splice(i,1);save();closeInfo();redrawD()};
   $('#dlPr').onclick=()=>{const j=Math.max(1,+$('#dlJ2').value||p.j);if(j!==p.j){p.j=j;save()}const L=labelHTML(p.n,T,$('#dlWho').value.trim(),j);closeInfo();
    $('#printArea').innerHTML='<style>@page{size:A4;margin:8mm}</style><div id="dlcSheet">'+Array(n).fill(L).join('')+'</div>';outDoc('Étiquettes '+p.n,0);redrawD()}})}
-function bindD(){document.querySelectorAll('#tdDlc [data-dl]').forEach(b=>b.onclick=()=>dlcModal(+b.dataset.dl));
+function bindD(){document.querySelectorAll('#tdDlc [data-dl]').forEach(b=>b.onclick=()=>dlcModal(+b.dataset.dl));const ph=document.getElementById('dlPhoto');if(ph)ph.onclick=dlcPhoto;document.querySelectorAll('[data-dsx]').forEach(b=>b.onclick=()=>{CFG.dlcSuivi=(CFG.dlcSuivi||[]).filter(x=>x.id!==b.dataset.dsx);save();redrawD()});
  const a=document.getElementById('dlAdd');if(a)a.onclick=()=>{const n=($('#dlN').value||'').trim(),j=+$('#dlJ').value||3;if(!n)return;dl().push({n,j});save();redrawD()}}
 /* ---- 6. écran cuisine ---- */
 let kit=null,kitT=null,wl=null;
@@ -4131,7 +4155,7 @@ const allU=()=>(CFG.users||[]).filter(u=>u.hash&&!u.hide);
 const active=()=>TAB()&&allU().length>0;
 window.__sesU=()=>{if(!TAB()||!SES||!CFG||!CFG.users)return null;return CFG.users.find(x=>x.id===SES.uid)||null};
 /* ---------- historique ---------- */
-const NOISE={out86:'épuisé',relevee:'note de relève',pdjSold:'plat du jour vendus',dlc:'étiquettes DLC',rappels:'rappels',ca:'chiffre du jour',meteo:'ville météo',veilleMin:'écran de veille',pdj:'plat du jour',frigos:'frigos',tasks:'tâches',users:'équipe',rooms:'chambres'};
+const NOISE={out86:'épuisé',relevee:'note de relève',pdjSold:'plat du jour vendus',dlc:'étiquettes DLC',dlcSuivi:'produits DLC photographiés',rappels:'rappels',ca:'chiffre du jour',meteo:'ville météo',veilleMin:'écran de veille',pdj:'plat du jour',frigos:'frigos',tasks:'tâches',users:'équipe',rooms:'chambres'};
 const CAT={rs:['📞','Réservation'],ht:['🛏','Hôtel'],ms:['💬','Message'],cg:['🏖','Congé'],rc:['📦','Réception'],mn:['🧹','Ménage'],iv:['📋','Stock'],av:['⭐','Avis'],fa:['🧾','Facture'],co:['🛒','Commande'],pj:['🍽','Plat du jour'],pl:['🗓','Planning'],w:['📆','Semaine'],tp:['💡','Info']};
 const LAB={rs:x=>(x.nom||'')+' '+(x.heure||'')+(x.nb?' ('+x.nb+' pers.)':''),ht:x=>'ch. '+(x.ch||'')+' '+(x.nom||''),ms:x=>(x.txt?String(x.txt).slice(0,50):'message'),cg:x=>(x.nom||'')+' '+(x.from||''),rc:x=>x.fourn||x.nom||'',mn:x=>'ch. '+(x.ch||x.room||'')};
 function diff(k,o,n){const pre=k.split(':')[0],O=o?JSON.parse(o):null,N=n?JSON.parse(n):null,out=[];
