@@ -1476,7 +1476,7 @@ function closeInfo(){$('#mInfo').classList.add('hidden')}
 $('#mInfo').onclick=e=>{if(e.target.id==='mInfo')closeInfo()};
 window.__asU=()=>{try{if(localStorage.getItem('pn_tab')==='1')return null;const id=localStorage.getItem('pn_asU');return id?((CFG.users||[]).find(u=>u.id===id)||null):null}catch(e){return null}};
 /* accès à distance (téléphones) : consultation seulement pour l'hygiène tant que l'administrateur n'a pas débloqué */
-const HLOCK=()=>{try{if(localStorage.getItem('pn_kind')==='cuisine')return false;{const o=window.__asU&&window.__asU();if(o&&window.__isSess&&window.__isSess(o)&&innerWidth>=700)return false}if(localStorage.getItem('pn_tab')==='1'&&!(window.__asU&&window.__asU()))return false;return !(CFG&&CFG.remoteWrite)}catch(e){return false}};
+const HLOCK=()=>{try{if(localStorage.getItem('pn_kind')==='cuisine')return false;{const cu=typeof CUR_U==='function'&&CUR_U();if(cu&&window.__isSess&&window.__isSess(cu)&&innerWidth>=700)return false}{const o=window.__asU&&window.__asU();if(o&&window.__isSess&&window.__isSess(o)&&innerWidth>=700)return false}if(localStorage.getItem('pn_tab')==='1'&&!(window.__asU&&window.__asU()))return false;return !(CFG&&CFG.remoteWrite)}catch(e){return false}};
 window.__hlock=HLOCK;/* remise en stock d'un plat : seulement la cuisine */
 const CAN_STOCK=()=>{try{if(localStorage.getItem('pn_kind')==='cuisine')return true;const o=window.__asU&&window.__asU();if(o&&window.__isSess&&window.__isSess(o))return true;const u=CUR_U();return !!(u&&(u.role==='chef'||(u.role!=='admin'&&poste(u)==='cuisine')))}catch(e){return false}};window.__canStock=CAN_STOCK;const stockMsg=()=>toast('🍳 Seule la cuisine peut remettre un plat en stock');
 const hlockMsg=()=>toast('📱 Pour l\'instant, l\'accès à distance sert uniquement à consulter. À valider sur la tablette de la cuisine.');
@@ -2527,7 +2527,7 @@ function onDuty(u){if(!u||!u.id||u.role==='boss')return false;if(openShift(u.id)
       /* départ déjà pointé pour ce service : plus d'accès jusqu'au prochain service */
       const ws=parse(d).getTime()+(g[0]-DUTY_AV)*60000;const done=[d,addD(d,1)].some(x=>(PTS[x]||[]).some(e=>e.uid===u.id&&e.out&&e.out>=ws));if(!done)return true}}}return false}
 function nextDuty(u){if(!u||!u.id)return null;const n=new Date(),T=todayS(),nm=n.getHours()*60+n.getMinutes();const S=planSegs(u.id,T).filter(g=>g[0]-DUTY_AV>nm);return S.length?S[0][0]-DUTY_AV:null}
-const RO=()=>{if(window.__tabOn&&window.__tabOn())return false;if(window.__asU&&window.__asU())return false;if(!RESTRICT())return false;const u=(typeof CUR_U==='function'&&CUR_U())||{};return u.role!=='chef'&&!onDuty(u)}; // enregistrer : seulement ton téléphone (admin), le téléphone du chef et la tablette
+const RO=()=>{if(window.__tabOn&&window.__tabOn())return false;if(localStorage.getItem('pn_kind')==='cuisine')return false;{const cu=CUR_U();if(cu&&window.__isSess&&window.__isSess(cu)&&innerWidth>=700)return false}if(window.__asU&&window.__asU())return false;if(!RESTRICT())return false;const u=(typeof CUR_U==='function'&&CUR_U())||{};return u.role!=='chef'&&!onDuty(u)}; // enregistrer : seulement ton téléphone (admin), le téléphone du chef et la tablette
 /* réservations (tables) et hôtel : seulement la salle (+ responsable et boss). La cuisine peut tout voir mais rien modifier. */
 let VIEWONLY=false,SALLE_UNTIL=0,SALLE_BY=null;
 const salleU=u=>!!u&&(u.role==='admin'||u.role==='boss'||(u.role!=='chef'&&poste(u)==='salle'));
