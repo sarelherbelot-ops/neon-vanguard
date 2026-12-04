@@ -3853,7 +3853,7 @@ function renderToday(){const T=todayS(),el=document.getElementById('v-today');if
  const titre=closed?'Établissement fermé aujourd\'hui.':reste?`Il reste ${reste} tâche${reste>1?'s':''} avant la fermeture.`:'Toutes les tâches du jour sont faites.';
  const rows=L.map(x=>`<div class="td-t ${x.done?'done':''}" data-t="${x.t.id}"><span class="bx">${x.done?'✓':''}</span><span class="n">${esc(x.t.nom)}</span><span class="td-tag ${x.z}">${x.z==='cuisine'?'Cuisine':'Salle'}</span><span class="w">${esc(x.w)}</span></div>`).join('')
   +(Z.length?`<div class="td-t" data-go="hotel"><span class="bx"></span><span class="n">Contrôler les chambres ${Z.map(r=>esc(r.n)).join(', ')}</span><span class="td-tag hotel">Hôtel</span><span class="w"></span></div>`:'');
- el.innerHTML=`<div class="td-top"><div><h1>Bonjour${me?' '+esc(me):''}</h1><div class="sub">${esc(longD(T))} · service du ${hr<15?'midi':'soir'}</div></div>
+ const __H=`<div class="td-top"><div><h1>Bonjour${me?' '+esc(me):''}</h1><div class="sub">${esc(longD(T))} · service du ${hr<15?'midi':'soir'}</div></div>
   <div class="td-sync"><span class="td-pill ${online?'':'off'}">${online?'Synchronisé':'Hors ligne'}</span><button class="td-bell" id="tdBell" title="Messages"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0f3d2a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><i></i></button></div></div>
   <div class="td-hero"><div><div class="k">AUJOURD'HUI</div><h2>${titre}</h2><div class="td-chips"><span class="td-chip">🕘 Fermeture prévue ${ferT}</span>${cov?`<span class="td-chip">${cov} couvert${cov>1?'s':''} réservé${cov>1?'s':''} ce soir</span>`:''}</div></div><img src="${(document.getElementById('hdLogo')||{}).src||''}" alt=""></div>
   <div class="td-kpis">
@@ -3862,7 +3862,7 @@ function renderToday(){const T=todayS(),el=document.getElementById('v-today');if
    <div class="td-kpi">${ring(nR?Z.length/nR:0,'#d9573f')}<div><b>${Z.length}</b><div class="l">Chambres</div><div class="m">${Z.length?'à nettoyer : '+Z.map(r=>esc(r.n)).join(', '):'toutes propres'}</div></div></div></div>
   <div class="td-cols"><div class="td-card"><h3>Tâches du jour</h3>${rows||'<div class="td-empty">Aucune tâche aujourd\'hui.</div>'}</div>
   <div><div class="td-card"><h3>Équipe en service</h3>${team.length?team.map(x=>{const a=x.S[0][0],b=x.S[x.S.length-1][1],f=/f\s*$/i.test(planStr(x.u.id,T));return `<div class="td-p"><span class="td-av" style="background:${COL[x.i%COL.length]}">${esc((x.u.nom||'?')[0].toUpperCase())}</span><div class="n"><b>${esc(x.u.nom)}</b><span>${esc(x.u.poste?x.u.poste[0].toUpperCase()+x.u.poste.slice(1):'')}</span></div><span class="td-h">${hh(a)} → ${f?'fermeture':hh(b)}</span></div>`}).join(''):'<div class="td-empty">Personne au planning.</div>'}</div>
-  <div class="td-card"><h3>Réservations</h3>${res.length?res.map(r=>`<div class="td-r"><b>${esc(String(r.heure||'?').replace(':','h'))}</b><span>${esc(r.nom)} · ${esc(r.nb||'?')} pers.</span></div>`).join(''):'<div class="td-empty">Aucune réservation aujourd\'hui.</div>'}</div></div></div>`;
+  <div class="td-card"><h3>Réservations</h3>${res.length?res.map(r=>`<div class="td-r"><b>${esc(String(r.heure||'?').replace(':','h'))}</b><span>${esc(r.nom)} · ${esc(r.nb||'?')} pers.</span></div>`).join(''):'<div class="td-empty">Aucune réservation aujourd\'hui.</div>'}</div></div></div>`;if(el.__h!==__H||!el.firstChild){el.innerHTML=__H;el.__h=__H}
  el.querySelectorAll('.td-t[data-t]').forEach(r=>r.onclick=()=>clickTask(T,r.dataset.t));
  el.querySelectorAll('[data-go]').forEach(r=>r.onclick=()=>{window.__nk='hotel';show(r.dataset.go)});
  const bl=document.getElementById('tdBell');if(bl)bl.onclick=()=>{window.__nk='chat';show('chat')};
@@ -3870,7 +3870,7 @@ function renderToday(){const T=todayS(),el=document.getElementById('v-today');if
 window.renderToday=renderToday;
 const _rd=renderDay;window.renderDay=function(){if(window.__todayOn){renderToday();return}return _rd.apply(this,arguments)};
 const _s=window.show;
-window.show=function(v){const go=v==='jour'&&window.__nk==='jour';window.__todayOn=go;const r=_s.apply(this,arguments);
+window.show=function(v){const go=v==='jour'&&(window.__nk==='jour'||(!window.__nk&&window.__todayOn&&VIEW==='jour'));window.__todayOn=go;const r=_s.apply(this,arguments);
  const vj=document.getElementById('v-jour');
  if(go){vj.classList.add('hidden');sec.classList.remove('hidden');renderToday()}else sec.classList.add('hidden');return r};
 /* départ : Aujourd'hui */
