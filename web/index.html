@@ -2285,7 +2285,7 @@ function editResa(id){const f=id?findResa(id):null,r=f?f.r:{date:rsDay,heure:'',
       document.querySelectorAll('#rDate,#rHeure,#rNom,#rNb,#rTel').forEach(e=>e.style.borderColor='');
       if(miss.length){miss.forEach(([q])=>{$(q).style.borderColor='#dc2626'});$(miss[0][0]).focus();return toast('Obligatoire : '+miss.map(m=>m[1]).join(', '))}
       if(f){const old=f.mo;Object.assign(r,v,{etat:$('#rEtat').value,ts:r.ts||Date.now(),mod:Date.now()});if(rsMo(v.date)!==old){RSV[old]=RSV[old].filter(x=>x.id!==r.id);saveRs(old);(RSV[rsMo(v.date)]=RSV[rsMo(v.date)]||[]).push(r)}saveRs(rsMo(v.date))}
-      else{const n={id:'rs'+Date.now().toString(36),...v,etat:'',ts:Date.now()};(RSV[rsMo(v.date)]=RSV[rsMo(v.date)]||[]).push(n);saveRs(rsMo(v.date))}
+      else{const n={id:'rs'+Date.now().toString(36),...v,etat:'',ts:Date.now()};(RSV[rsMo(v.date)]=RSV[rsMo(v.date)]||[]).push(n);saveRs(rsMo(v.date));try{window.__resaNew&&window.__resaNew(n)}catch(e){}}
       closeInfo();rsDay=v.date;refresh();toast('Réservation enregistrée ✔')};
     if(f){$('#rDel').onclick=()=>{if(!confirm('Supprimer cette réservation ?'))return;RSV[f.mo]=RSV[f.mo].filter(x=>x.id!==r.id);saveRs(f.mo);closeInfo();refresh()};if($('#rCall'))$('#rCall').onclick=()=>callTel(r.tel)}})}
 $('#rsNew').onclick=()=>editResa(null);
@@ -4394,10 +4394,10 @@ function injectCfg(){const p=document.getElementById('v-params');if(!p||document
 setInterval(()=>{try{injectCfg()}catch(e){}},2000);
 const showBtn=()=>{try{const z=window.__zr?window.__zr():'';const v=typeof VIEW!=='undefined'?VIEW:'';const kit=z==='cuisine'||((v==='jour'||v==='cmd')&&(ZONE==='cuisine'||ZONE==='recep'||(v==='cmd'&&cmZone==='cuisine')))||v==='temp';btn.style.display=kit&&!document.getElementById('veille')?'block':'none'}catch(e){}};
 let ban=null;
-function drawBan(){const ak=acked(),seen=ls('pn_bellSeen',0);const okR=r=>r.k!=='ack'&&!ak.has(r.id)&&(r.k!=='arr'||Date.now()-r.ts<20000)&&Date.now()-r.ts<12*36e5&&(!(typeof cloudOn==='function'&&cloudOn())||!mine().includes(r.id));const rS=isRecv(),rK=window.__isRecvK?window.__isRecvK():false;const P=(rS||rK)?all().filter(r=>okR(r)&&(r.k==='arr'?rK:rS)):[];
+function drawBan(){const ak=acked(),seen=ls('pn_bellSeen',0);const okR=r=>r.k!=='ack'&&!ak.has(r.id)&&((r.k!=='arr'&&r.k!=='resa')||Date.now()-r.ts<20000)&&Date.now()-r.ts<12*36e5&&(!(typeof cloudOn==='function'&&cloudOn())||!mine().includes(r.id));const rS=isRecv(),rK=window.__isRecvK?window.__isRecvK():false;const P=(rS||rK)?all().filter(r=>okR(r)&&((r.k==='arr'||r.k==='resa')?rK:rS)):[];
  if(!P.length){if(ban){ban.remove();ban=null}return P}
  if(!ban){ban=document.createElement('div');ban.id='blBan';document.body.appendChild(ban)}
- const h=P.map(r=>`<div class="bn"><div><b>🔔 ${r.k==='arr'?'SALLE · CLIENT ARRIVÉ':'CUISINE'} · ${hm(r.ts)}${r.nom?' · '+E(r.nom):''}</b><span>${E(txtOf(r))}</span></div>${r.k==='arr'?'':`<button data-ak="${r.id}">Vu / OK</button>`}</div>`).join('');
+ const h=P.map(r=>`<div class="bn"><div><b>🔔 ${r.k==='arr'?'SALLE · CLIENT ARRIVÉ':r.k==='resa'?'SALLE · NOUVELLE RÉSERVATION':'CUISINE'} · ${hm(r.ts)}${r.nom?' · '+E(r.nom):''}</b><span>${E(txtOf(r))}</span></div>${(r.k==='arr'||r.k==='resa')?'':`<button data-ak="${r.id}">Vu / OK</button>`}</div>`).join('');
  if(ban.dataset.h!==h){ban.dataset.h=h;ban.innerHTML=h;ban.querySelectorAll('[data-ak]').forEach(b=>b.onclick=()=>ack(b.dataset.ak))}
  return P}
 let lastRing=0;
@@ -4405,7 +4405,7 @@ setInterval(()=>{try{if(typeof CFG==='undefined'||!CFG||!CFG.users)return;showBt
  if(localStorage.getItem('pn_bellSeen')===null)localStorage.setItem('pn_bellSeen',String(Date.now()));
  const seen=+localStorage.getItem('pn_bellSeen')||0,P=drawBan();
  if(P.length){const fresh=P.filter(r=>r.ts>seen);const due=Date.now()-lastRing>45000;
-  if(fresh.length||due&&document.visibilityState!=='hidden'){const v=document.getElementById('veille');if(v){try{v.dispatchEvent(new Event('pointerdown'))}catch(e){}}{const fa=fresh.filter(r=>r.k==='arr');if(fa.length){window.__arrRings=(window.__arrRings||0)+1;bell(988,0,.9,.4);fa.slice(0,3).forEach((r,i)=>voxPlay(arrKey(r),1.0+i*3))}else window.bellRing()}lastRing=Date.now();if(fresh.length)localStorage.setItem('pn_bellSeen',String(Math.max(...fresh.map(r=>r.ts))))}}
+  if(fresh.length||due&&document.visibilityState!=='hidden'){const v=document.getElementById('veille');if(v){try{v.dispatchEvent(new Event('pointerdown'))}catch(e){}}{const fa=fresh.filter(r=>r.k==='arr');if(fa.length){window.__arrRings=(window.__arrRings||0)+1;bell(988,0,.9,.4);fa.slice(0,3).forEach((r,i)=>voxPlay(arrKey(r),1.0+i*3))}else if(fresh.every(r=>r.k==='resa')){bell(784,0,.5,.3);bell(1047,.14,.7,.3)}else window.bellRing()}lastRing=Date.now();if(fresh.length)localStorage.setItem('pn_bellSeen',String(Math.max(...fresh.map(r=>r.ts))))}}
  /* retour « Vu » pour l'envoyeur */
  const done=ls('pn_bellAckSeen',[]);all().filter(r=>r.k==='ack'&&mine().includes(r.of)&&!done.includes(r.id)).forEach(r=>{done.push(r.id);toast('✔ Vu par '+(r.nom||'la salle'));{const o=all().find(x=>x.id===r.of),dk=o&&o.k==='out'?dishKey(o.txt):'';voxPlay(dk||'ok',0)}});localStorage.setItem('pn_bellAckSeen',JSON.stringify(done.slice(-60)))
 }catch(e){}},1500);
@@ -4423,6 +4423,7 @@ window.__isRecvK=isRecvK;
 const rsSnap={};const rsScan=()=>{try{for(const mo in RSV)for(const r of RSV[mo]||[])rsSnap[r.id]=r.etat||''}catch(e){}};setInterval(rsScan,1500);setTimeout(rsScan,3000);
 const _saveRs=saveRs;saveRs=function(mo){let hit=[];try{const T=todayS();hit=(RSV[mo]||[]).filter(r=>r.etat==='arrive'&&rsSnap[r.id]!=='arrive'&&Date.now()-(r.mod||0)<10000&&r.date===T)}catch(e){}
  const x=_saveRs.apply(this,arguments);hit.forEach(r=>{try{rsSnap[r.id]='arrive';const n=+r.nb||0;const rec=add({k:'arr',txt:'Client arrivé · '+n+' personne'+(n>1?'s':'')+(r.nom?' · '+r.nom:''),nb:n,cn:r.nom||''});mineAdd(rec.id);toast('🔔 Cuisine prévenue : client arrivé, '+n+' personne'+(n>1?'s':''))}catch(e){}});return x};
+window.__resaNew=r=>{try{if(!r||r.date!==todayS())return;const n=+r.nb||0;const rec=add({k:'resa',txt:'Nouvelle réservation · '+n+' personne'+(n>1?'s':'')+(r.heure?' à '+String(r.heure).replace(':','h'):'')+(r.nom?' · '+r.nom:''),nb:n,cn:r.nom||''});mineAdd(rec.id);toast('🔔 Cuisine prévenue : nouvelle réservation')}catch(e){}};
 })();
 
 /* ===================== Pack hygiène : la tablette de la cuisine dit quoi faire, et le répète ===================== */
