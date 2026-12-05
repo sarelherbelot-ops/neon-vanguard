@@ -777,8 +777,8 @@ body.sbc header #sync2:before{content:"🔄";font-size:16px}
     <div class="card"><h2>💾 Sauvegarde automatique chaque soir</h2><p class="meta" id="bkTxt"></p>
       <div class="row" style="margin-top:8px"><button class="btn sec hidden" id="bkDir">📁 Choisir le dossier sur ce PC</button><span class="grow"></span><button class="btn ok" id="bkNow">💾 Sauvegarder maintenant</button></div></div>
     <div class="card adm-only"><h2>🤖 Lecture automatique des bons de livraison</h2><p class="meta">Facultatif : sans clé, l'appli lit déjà le bon toute seule sur la tablette (moins précis). Avec une clé API (console.anthropic.com) et internet, une IA (Claude) le lit bien mieux. La clé reste sur cet appareil, elle n'est ni synchronisée ni sauvegardée.</p><div class="row"><input id="aiKey" type="password" class="grow" placeholder="Clé API (sk-ant-…)" autocomplete="off"><button class="btn" id="aiSave">Enregistrer</button><button class="btn ghost" id="aiDel">Effacer</button></div><p class="meta" id="aiSt"></p></div>
-    <div class="card"><h2>🗂 Sauvegarde hebdomadaire des contrôles HACCP</h2><p class="meta">Fiches de nettoyage salle et cuisine, températures et réception des marchandises : un fichier par semaine, enregistré dans <b>Téléchargements/Restaurant/Sauvegardes</b> du téléphone (s'ouvre dans le navigateur, imprimable).</p>
-      <label class="row" style="gap:8px;margin:6px 0;font-size:16px"><input type="checkbox" id="hcAuto" style="width:22px;height:22px;margin:0"> <span>Sauvegarde <b>automatique chaque semaine</b> sur cet appareil (le lundi)</span></label>
+    <div class="card"><h2>🗂 Sauvegarde hebdomadaire des contrôles HACCP</h2><p class="meta">Chaque <b>samedi soir (dès 22h)</b> : fiches de nettoyage salle et cuisine et températures de la <b>semaine seulement</b>, un fichier par semaine. <b>Fin de mois</b> : uniquement les feuilles d'heures du mois. Enregistré dans <b>Téléchargements/Restaurant/Sauvegardes</b> du téléphone, ou dans le dossier choisi sur le PC (s'ouvre dans le navigateur, imprimable).</p>
+      <label class="row" style="gap:8px;margin:6px 0;font-size:16px"><input type="checkbox" id="hcAuto" style="width:22px;height:22px;margin:0"> <span>Sauvegarde <b>automatique</b> sur cet appareil (samedi soir + fin de mois)</span></label>
       <p class="meta" id="hcTxt"></p>
       <div class="row" style="margin-top:6px"><span class="grow"></span><button class="btn ghost" id="hcPrev">🗂 Semaine dernière</button><button class="btn ok" id="hcNow">💾 Cette semaine</button></div></div>
     <div class="card" style="border:2px solid #dc2626"><div class="row"><h2 class="grow" style="color:#dc2626">⚠ Tâches non faites à la fermeture</h2><button class="btn sec sm" id="oVu">Marquer comme vu</button></div><div id="oList"></div></div>
@@ -1275,8 +1275,9 @@ function tempDayHTML(s){const F=CFG.frigos||[];if(!F.length)return '<p class="me
 function tempWeekHTML(m,inter){const F=CFG.frigos||[],D=weekDays(m);
   return `<div class="card" style="overflow-x:auto"><table class="ttab"><tr><th style="text-align:left">Appareil</th><th>Relevé</th>${D.map(s=>`<th>${JOURS[wd(s)].slice(0,3)} ${frD(s).slice(0,5)}</th>`).join('')}</tr>`+
     F.map(f=>tslots().map((sl,j)=>`<tr>${j===0?`<td class="n" rowspan="${tslots().length}">${esc(f.nom)}<div class="meta" style="font-weight:400">${esc(tLim(f))}</div></td>`:''}<td>${esc(sl)}</td>${D.map(s=>isClosed(s)?'<td class="meta">fermé</td>':tcell(s,f,sl,inter)).join('')}</tr>`).join('')).join('')+'</table></div>'}
+let TWIN=null;
 function tempActs(mo){const F=CFG.frigos||[],[y,m]=mo.split('-').map(Number),n=new Date(y,m,0).getDate(),A=[];
-  for(let d=1;d<=n;d++){const s=mo+'-'+pad(d);for(const f of F)for(const sl of tslots()){const r=trec(s,f.id,sl);if(r&&r.act)A.push(`${pad(d)}/${pad(m)} ${esc(f.nom)} ${esc(sl)} : ${fmtT(r.v)} → ${esc(r.act)} (${esc(r.emp)})`)}}
+  for(let d=1;d<=n;d++){const s=mo+'-'+pad(d);if(TWIN&&(s<TWIN[0]||s>TWIN[1]))continue;for(const f of F)for(const sl of tslots()){const r=trec(s,f.id,sl);if(r&&r.act)A.push(`${pad(d)}/${pad(m)} ${esc(f.nom)} ${esc(sl)} : ${fmtT(r.v)} → ${esc(r.act)} (${esc(r.emp)})`)}}
   return A.length?`<p style="font-size:9px"><b>Actions correctives :</b><br>${A.join('<br>')}</p>`:''}
 /* ---------- feuille cuisine (identique au papier) ---------- */
 function cuisineSheetHTML(m,inter){const D=[0,1,2,3,4,5,6].map(i=>addD(m,i)),w=WEEKS[m]||{},rs=w.rs||{},dh=w.dh||{};
@@ -1312,7 +1313,7 @@ function quickTick(s,tid){const r=rec(s,tid),o=dayObj(s);
 /* ---------- fiche de suivi des températures (mois, identique au papier) ---------- */
 let TMO=null;
 function tempMonthHTML(mo,inter){mo=(inter&&TMO)||mo;const F=CFG.frigos||[],SL=tslots(),[y,m]=mo.split('-').map(Number),n=new Date(y,m,0).getDate(),T=todayS();
-  let rows='';for(let d=1;d<=n;d++){const s=mo+'-'+pad(d);
+  let rows='';for(let d=1;d<=n;d++){const s=mo+'-'+pad(d);if(!inter&&TWIN&&(s<TWIN[0]||s>TWIN[1]))continue;
     rows+=`<tr class="${s===T?'today':''}" ${s===T?'id="tToday"':''}><td style="text-align:center"><b>${pad(d)}</b></td>`+F.map(f=>SL.map(sl=>{const r=trec(s,f.id,sl);
       return `<td class="tv ${r&&!tOk(f,r.v)?'ko':''}" ${inter?`data-d="${s}" data-f="${f.id}" data-sl="${esc(sl)}"`:''}>${r?fmtT(r.v).replace(' °C',''):''}</td>`}).join('')).join('')+'</tr>'}
   return `<div class="card" style="overflow-x:auto"><h2 style="margin:0">FICHE DE SUIVI DES TEMPÉRATURES</h2>
@@ -1643,39 +1644,62 @@ async function backupHTML(){const T=todayS(),a=CFG.start&&CFG.start<T?CFG.start:
     body{background:#fff;padding:10px}#printArea{display:block!important}.pg{margin-bottom:30px;border-bottom:3px dashed #ccc;padding-bottom:20px}</style></head>
     <body><div id="printArea"><div class="pg"><h1>Sauvegarde du ${frD(T)} à ${hhmm(Date.now())}</h1><p>${esc(CFG.nom)} — toutes les feuilles du ${frD(a)} au ${frD(T)} : nettoyage salle et cuisine, températures, réception des marchandises, planning, feuilles d'heures, réservations, hôtel.</p><p>Pour imprimer : Ctrl + P. Pour remettre les données dans l'appli : Réglages → Restaurer, avec le fichier <b>.json</b> du même jour.</p></div>${body}${resa}${hot}</div></body></html>`}
 /* sauvegarde hebdomadaire des contrôles HACCP (nettoyage, températures, réceptions) : un fichier par semaine dans Téléchargements/Restaurant/Sauvegardes */
-const HCAUTO=()=>{const v=localStorage.getItem('pn_hcAuto');return v==null?(typeof MAIN==='function'&&MAIN()&&native()):v==='1'};
-async function haccpHTML(a,b){const body=await dossierHTML(a,b,['salle','cuisine','temp','recep']);
+const HCAUTO=()=>{const v=localStorage.getItem('pn_hcAuto');return v==null?(native()?(typeof MAIN==='function'&&MAIN()):true):v==='1'};
+async function haccpHTML(a,b){TWIN=[a,b];let body;try{body=await dossierHTML(a,b,['salle','cuisine','temp'])}finally{TWIN=null}
   const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n').replace(/@media print\s*\{/g,'@media all{');
   return`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Contrôles HACCP ${esc(CFG.nom)} — ${frD(a)} au ${frD(b)}</title><style>${css}
     body{background:#fff;padding:10px}#printArea{display:block!important}.pg{margin-bottom:30px;border-bottom:3px dashed #ccc;padding-bottom:20px}</style></head>
-    <body><div id="printArea"><div class="pg"><h1>Contrôles HACCP — du ${frD(a)} au ${frD(b)}</h1><p>${esc(CFG.nom)} — nettoyage salle et cuisine, températures, réception des marchandises. Enregistré le ${frD(todayS())} à ${hhmm(Date.now())}. Pour imprimer : menu du navigateur → Imprimer.</p></div>${body}</div></body></html>`}
+    <body><div id="printArea"><div class="pg"><h1>Contrôles HACCP — du ${frD(a)} au ${frD(b)}</h1><p>${esc(CFG.nom)} — nettoyage salle et cuisine, températures de la semaine. Enregistré le ${frD(todayS())} à ${hhmm(Date.now())}. Pour imprimer : menu du navigateur → Imprimer.</p></div>${body}</div></body></html>`}
+async function heuresHTML(a,b){const body=await dossierHTML(a,b,['heures']);
+  const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n').replace(/@media print\s*\{/g,'@media all{');
+  return`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Feuilles d'heures ${esc(CFG.nom)} — ${frD(a)} au ${frD(b)}</title><style>${css}
+    body{background:#fff;padding:10px}#printArea{display:block!important}.pg{margin-bottom:30px;border-bottom:3px dashed #ccc;padding-bottom:20px}</style></head>
+    <body><div id="printArea"><div class="pg"><h1>Feuilles d'heures — du ${frD(a)} au ${frD(b)}</h1><p>${esc(CFG.nom)}. Enregistré le ${frD(todayS())} à ${hhmm(Date.now())}.</p></div>${body}</div></body></html>`}
+/* enregistre un fichier sur le téléphone (Téléchargements/Restaurant/Sauvegardes) ou dans le dossier choisi sur le PC ; renvoie false si impossible */
+async function saveBk(name,content,mime,manual){
+  if(native()&&Android.saveBackup){Android.saveBackup(name,content,mime);return true}
+  const d=await pcDirGet();
+  if(d){try{if(d.queryPermission&&(await d.queryPermission({mode:'readwrite'}))!=='granted'){if(!manual||(await d.requestPermission({mode:'readwrite'}))!=='granted'){pcBar(true);return false}}
+      await pcWrite(d,name,content);pcBar(false);return true}catch(e){return false}}
+  if(manual){const u=URL.createObjectURL(new Blob([content],{type:mime})),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}
+  return false}
 async function haccpBackup(which,quiet){try{const T=todayS(),mo=monday(T);let a,b;if(which==='prev'){a=addD(mo,-7);b=addD(mo,-1)}else{a=mo;b=T}
-    const h=await haccpHTML(a,b),nm='HACCP_semaine_'+a+'.html';
-    if(native()&&Android.saveBackup)Android.saveBackup(nm,h,'text/html');
-    else{const u=URL.createObjectURL(new Blob([h],{type:'text/html'})),l=document.createElement('a');l.href=u;l.download=nm;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
-    localStorage.setItem('pn_hcAt',Date.now());if(which==='prev')localStorage.setItem('pn_hcWk',a);renderHc();if(!quiet)toast('✔ Enregistré : '+nm);return true}
+    return await haccpSave(a,b,which==='prev'||which==='auto',quiet,!quiet)}
   catch(e){if(!quiet)toast('⚠ Sauvegarde impossible : '+(e.message||e));return false}}
-function renderHc(){const c=$('#hcAuto');if(!c)return;c.checked=HCAUTO();const at=+localStorage.getItem('pn_hcAt')||0;$('#hcTxt').innerHTML='Dernière sauvegarde HACCP : <b>'+(at?frD(ymd(new Date(at)))+' à '+hhmm(at):'jamais')+'</b>'}
-function hcAutoCheck(){if(!HCAUTO()||!native()||!Android.saveBackup)return;const prev=addD(monday(todayS()),-7);if((localStorage.getItem('pn_hcWk')||'')>=prev)return;if(CFG.start&&addD(prev,6)<CFG.start)return;haccpBackup('prev',true)}
+async function haccpSave(a,b,markWeek,quiet,manual){const h=await haccpHTML(a,b),nm='HACCP_semaine_'+monday(a)+'.html';
+  if(!await saveBk(nm,h,'text/html',manual))return false;
+  localStorage.setItem('pn_hcAt',Date.now());if(markWeek)localStorage.setItem('pn_hcWk',monday(a));renderHc();if(!quiet)toast('✔ Enregistré : '+nm);return true}
+function renderHc(){const c=$('#hcAuto');if(!c)return;c.checked=HCAUTO();const at=+localStorage.getItem('pn_hcAt')||0;const hr=+localStorage.getItem('pn_hrAt')||0;$('#hcTxt').innerHTML='Dernière sauvegarde HACCP : <b>'+(at?frD(ymd(new Date(at)))+' à '+hhmm(at):'jamais')+'</b><br>Dernières feuilles d\'heures (fin de mois) : <b>'+(hr?frD(ymd(new Date(hr)))+' à '+hhmm(hr):'jamais')+'</b>'}
+let HCBUSY=false;
+async function hcAutoCheck(){if(!HCAUTO()||HCBUSY)return;if(!native()&&!(await pcDirGet()))return;if(native()&&!Android.saveBackup)return;
+  HCBUSY=true;try{const n=new Date(),T=todayS(),mo=monday(T),dow=n.getDay();
+    /* semaine : enregistrée le samedi à partir de 22h (ou dès que l'appli s'ouvre ensuite si elle était fermée) */
+    const ready=dow===0||(dow===6&&n.getHours()>=22),wk=ready?mo:addD(mo,-7);
+    if((localStorage.getItem('pn_hcWk')||'')<wk&&!(CFG.start&&addD(wk,6)<CFG.start))await haccpSave(wk,addD(wk,6)>T?T:addD(wk,6),true,true,false);
+    /* fin de mois : seulement les feuilles d'heures, le dernier jour du mois à partir de 23h (ou après) */
+    const y=n.getFullYear(),m=n.getMonth(),last=ymd(new Date(y,m+1,0)),endNow=T===last&&n.getHours()>=23,
+      mm=endNow?ymd(new Date(y,m,1)).slice(0,7):ymd(new Date(y,m-1,1)).slice(0,7),a=mm+'-01',b=ymd(new Date(+mm.slice(0,4),+mm.slice(5,7),0));
+    if((localStorage.getItem('pn_hrMo')||'')<mm&&!(CFG.start&&b<CFG.start)){const h=await heuresHTML(a,b);if(await saveBk('Heures_'+mm+'.html',h,'text/html',false)){localStorage.setItem('pn_hrMo',mm);localStorage.setItem('pn_hrAt',Date.now());renderHc()}}
+  }catch(e){}finally{HCBUSY=false}}
 if($('#hcNow')){$('#hcNow').onclick=()=>haccpBackup('cur');$('#hcPrev').onclick=()=>haccpBackup('prev');$('#hcAuto').onchange=e=>{localStorage.setItem('pn_hcAuto',e.target.checked?'1':'0');if(e.target.checked)hcAutoCheck();renderHc()};setTimeout(renderHc,800)}
-setTimeout(hcAutoCheck,45000);setInterval(hcAutoCheck,3*3600e3);
+setTimeout(hcAutoCheck,45000);setInterval(hcAutoCheck,20*60e3);
 let PCDIR=null;
 async function pcDirGet(){if(PCDIR)return PCDIR;if(!idb)return null;return new Promise(res=>{try{const q=idb.transaction(ST).objectStore(ST).get('fsdir');q.onsuccess=()=>{PCDIR=q.result||null;res(PCDIR)};q.onerror=()=>res(null)}catch(e){res(null)}})}
 async function pcWrite(dir,name,content){const f=await dir.getFileHandle(name,{create:true});const w=await f.createWritable();await w.write(content);await w.close()}
 async function autoBackup(force){const T=todayS();if(!force&&localStorage.getItem('pn_autobk')===T)return;
-  try{const j=backupJSON(),h=await backupHTML(),nj='sauvegarde_'+T+'.json',nh='Restaurant_'+T+'.html';
-    if(native()&&Android.saveBackup){Android.saveBackup(nj,j,'application/json');Android.saveBackup(nh,h,'text/html')}
+  try{const j=backupJSON(),nj='sauvegarde_'+T+'.json';
+    if(native()&&Android.saveBackup){Android.saveBackup(nj,j,'application/json')}
     else{const d=await pcDirGet();if(!d){if(force)toast('Choisis d\'abord le dossier de sauvegarde sur ce PC');return}
       if(d.queryPermission&&(await d.queryPermission({mode:'readwrite'}))!=='granted'){if(!force||(await d.requestPermission({mode:'readwrite'}))!=='granted'){$('#bkWarn')&&($('#bkWarn').textContent='⚠ Autorisation du dossier à redonner');pcBar(true);return}}
       pcBar(false);
-      await pcWrite(d,nj,j);await pcWrite(d,nh,h)}
+      await pcWrite(d,nj,j)}
     localStorage.setItem('pn_autobk',T);localStorage.setItem('pn_autobkAt',Date.now());if(force)toast('✔ Sauvegarde enregistrée');renderBk()}
   catch(e){if(force)toast('⚠ Sauvegarde impossible : '+(e.message||e))}}
 function pcBar(on){let b=$('#pcBar');if(!on){if(b)b.remove();return}if(b)return;b=document.createElement('div');b.id='pcBar';
   b.style.cssText='background:#dc2626;color:#fff;font-weight:700;padding:10px 16px;cursor:pointer;font-size:15px';b.textContent='⚠ Sauvegarde sur le PC en pause : cliquez ici pour l\'autoriser à nouveau';
   b.onclick=()=>autoBackup(true);document.querySelector('header').after(b)}
 function renderBk(){const el=$('#bkTxt');if(!el)return;const at=+localStorage.getItem('pn_autobkAt')||0;
-  el.innerHTML=(native()?'Chaque soir à 23h, une copie est enregistrée dans <b>Téléchargements / Restaurant / Sauvegardes</b> de cet appareil.':'Chaque soir à 23h, une copie est enregistrée dans le dossier choisi sur ce PC (l\'appli doit rester ouverte dans le navigateur).')+
+  el.innerHTML=(native()?'Chaque soir à 23h, une copie de restauration (fichier .json) est enregistrée dans <b>Téléchargements / Restaurant / Sauvegardes</b> de cet appareil.':'Chaque soir à 23h, une copie de restauration (fichier .json) est enregistrée dans le dossier choisi sur ce PC (l\'appli doit rester ouverte dans le navigateur).')+
     `<br>Dernière sauvegarde : <b>${at?frD(ymd(new Date(at)))+' à '+hhmm(at):'jamais'}</b> <span id="bkWarn" style="color:#dc2626"></span>`;
   $('#bkDir').classList.toggle('hidden',native()||!window.showDirectoryPicker)}
 setInterval(()=>{const n=new Date();if(n.getHours()>=23)autoBackup(false)},5*60000);
