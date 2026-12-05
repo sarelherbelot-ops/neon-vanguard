@@ -780,7 +780,9 @@ body.sbc header #sync2:before{content:"🔄";font-size:16px}
     <div class="card"><h2>🗂 Sauvegarde hebdomadaire des contrôles HACCP</h2><p class="meta">Chaque <b>samedi soir (dès 22h)</b> : fiches de nettoyage salle et cuisine et températures de la <b>semaine seulement</b>, un fichier par semaine. <b>Fin de mois</b> : uniquement les feuilles d'heures du mois. Enregistré dans <b>Téléchargements/Restaurant/Sauvegardes</b> du téléphone, ou dans le dossier choisi sur le PC (s'ouvre dans le navigateur, imprimable).</p>
       <label class="row" style="gap:8px;margin:6px 0;font-size:16px"><input type="checkbox" id="hcAuto" style="width:22px;height:22px;margin:0"> <span>Sauvegarde <b>automatique</b> sur cet appareil (samedi soir + fin de mois)</span></label>
       <p class="meta" id="hcTxt"></p>
-      <div class="row" style="margin-top:6px"><span class="grow"></span><button class="btn ghost" id="hcPrev">🗂 Semaine dernière</button><button class="btn ok" id="hcNow">💾 Cette semaine</button></div></div>
+      <div class="row" style="margin-top:6px"><span class="grow"></span><button class="btn ghost" id="hcPrev">🗂 Semaine dernière</button><button class="btn ok" id="hcNow">💾 Cette semaine</button></div>
+      <div class="row" style="margin-top:6px"><span class="grow"></span><button class="btn sec" id="hcPdfPrev">📄 PDF semaine dernière</button><button class="btn sec" id="hcPdf">📄 PDF cette semaine</button></div>
+      <div class="row" style="margin-top:6px"><span class="grow"></span><button class="btn sec" id="hcPdfHr">📄 PDF feuilles d'heures du mois</button></div></div>
     <div class="card" style="border:2px solid #dc2626"><div class="row"><h2 class="grow" style="color:#dc2626">⚠ Tâches non faites à la fermeture</h2><button class="btn sec sm" id="oVu">Marquer comme vu</button></div><div id="oList"></div></div>
     <div class="card"><h2>🧾 Tickets de clôture refusés</h2><p class="meta">Chaque photo de ticket refusée à la fermeture, avec la raison. Les photos de tickets (refusés et validés) sont gardées 2 jours, puis supprimées. Toucher pour voir la photo.</p><div id="tkrList"></div></div>
     <div class="card">
@@ -1650,6 +1652,11 @@ async function haccpHTML(a,b){TWIN=[a,b];let body;try{body=await dossierHTML(a,b
   return`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Contrôles HACCP ${esc(CFG.nom)} — ${frD(a)} au ${frD(b)}</title><style>${css}
     body{background:#fff;padding:10px}#printArea{display:block!important}.pg{margin-bottom:30px;border-bottom:3px dashed #ccc;padding-bottom:20px}</style></head>
     <body><div id="printArea"><div class="pg"><h1>Contrôles HACCP — du ${frD(a)} au ${frD(b)}</h1><p>${esc(CFG.nom)} — nettoyage salle et cuisine, températures de la semaine. Enregistré le ${frD(todayS())} à ${hhmm(Date.now())}. Pour imprimer : menu du navigateur → Imprimer.</p></div>${body}</div></body></html>`}
+/* PDF à partager (WhatsApp, e-mail, Drive…) ou à imprimer : la semaine HACCP ou les heures du mois */
+async function haccpPdf(a,b,hrs){try{toast('Préparation…');let body;
+    if(hrs)body=await dossierHTML(a,b,['heures']);else{TWIN=[a,b];try{body=await dossierHTML(a,b,['salle','cuisine','temp'])}finally{TWIN=null}}
+    $('#printArea').innerHTML=body;outDoc(hrs?'Feuilles heures '+a.slice(0,7):'HACCP semaine '+isoWeek(a)+' ('+frD(a)+' au '+frD(b)+')',1)}
+  catch(e){toast('⚠ PDF impossible : '+(e.message||e))}}
 async function heuresHTML(a,b){const body=await dossierHTML(a,b,['heures']);
   const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n').replace(/@media print\s*\{/g,'@media all{');
   return`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Feuilles d'heures ${esc(CFG.nom)} — ${frD(a)} au ${frD(b)}</title><style>${css}
@@ -1681,7 +1688,7 @@ async function hcAutoCheck(){if(!HCAUTO()||HCBUSY)return;if(!native()&&!(await p
       mm=endNow?ymd(new Date(y,m,1)).slice(0,7):ymd(new Date(y,m-1,1)).slice(0,7),a=mm+'-01',b=ymd(new Date(+mm.slice(0,4),+mm.slice(5,7),0));
     if((localStorage.getItem('pn_hrMo')||'')<mm&&!(CFG.start&&b<CFG.start)){const h=await heuresHTML(a,b);if(await saveBk('Heures_'+mm+'.html',h,'text/html',false)){localStorage.setItem('pn_hrMo',mm);localStorage.setItem('pn_hrAt',Date.now());renderHc()}}
   }catch(e){}finally{HCBUSY=false}}
-if($('#hcNow')){$('#hcNow').onclick=()=>haccpBackup('cur');$('#hcPrev').onclick=()=>haccpBackup('prev');$('#hcAuto').onchange=e=>{localStorage.setItem('pn_hcAuto',e.target.checked?'1':'0');if(e.target.checked)hcAutoCheck();renderHc()};setTimeout(renderHc,800)}
+if($('#hcNow')){$('#hcPdf').onclick=()=>haccpPdf(monday(todayS()),addD(monday(todayS()),5));$('#hcPdfPrev').onclick=()=>{const m=addD(monday(todayS()),-7);haccpPdf(m,addD(m,5))};$('#hcPdfHr').onclick=()=>{const t=todayS();haccpPdf(t.slice(0,8)+'01',t,true)};$('#hcNow').onclick=()=>haccpBackup('cur');$('#hcPrev').onclick=()=>haccpBackup('prev');$('#hcAuto').onchange=e=>{localStorage.setItem('pn_hcAuto',e.target.checked?'1':'0');if(e.target.checked)hcAutoCheck();renderHc()};setTimeout(renderHc,800)}
 setTimeout(hcAutoCheck,45000);setInterval(hcAutoCheck,20*60e3);
 let PCDIR=null;
 async function pcDirGet(){if(PCDIR)return PCDIR;if(!idb)return null;return new Promise(res=>{try{const q=idb.transaction(ST).objectStore(ST).get('fsdir');q.onsuccess=()=>{PCDIR=q.result||null;res(PCDIR)};q.onerror=()=>res(null)}catch(e){res(null)}})}
