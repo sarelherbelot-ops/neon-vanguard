@@ -3346,7 +3346,9 @@ function renderArchives(){const A=allArchives(),ty=$('#arType').value,yr=$('#arY
 ['#arType','#arYear','#arMonth'].forEach(x=>$(x).onchange=renderArchives);
 
 /* ===================== SAUVEGARDE EN LIGNE (relais chiffré) ===================== */
-const RELAY='https://explordinateur-plan-nettoyage-sync.hf.space/api/';
+const RELAY_DEF='https://explordinateur-plan-nettoyage-sync.hf.space/api/';
+const relayNorm=u=>{u=(u||'').trim();if(!u)return'';if(!/^https?:\/\//.test(u))u='https://'+u;u=u.replace(/\/+$/,'');return u.endsWith('/api')?u+'/':u+'/api/'};
+const RELAYS=()=>{const a=[];for(const u of [localStorage.getItem('pn_relay'),localStorage.getItem('pn_relay2'),RELAY_DEF]){const n=relayNorm(u);if(n&&!a.includes(n))a.push(n)}return a};
 async function nsFor(user){return 'n'+(await sha256hex('plan-nettoyage|'+String(user).trim().toLowerCase())).slice(0,24)}
 const GH_TK='relay';
 const DEV=localStorage.getItem('pn_dev')||(()=>{const x='dev'+Math.random().toString(36).slice(2,8);localStorage.setItem('pn_dev',x);return x})();
@@ -3414,11 +3416,17 @@ async function seal(obj){return JSON.stringify(await encWith(await dkKey(),u8(JS
 async function unseal(txt){return JSON.parse(new TextDecoder().decode(await decWith(await dkKey(),JSON.parse(txt))))}
 
 /* ---- relais ---- */
-async function rl(path,opt={}){const a=opt.acc||ACC(),ns=opt.ns||(a&&a.ns);if(!ns)throw Object.assign(new Error('compte'),{status:0});const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),opt.timeout||45000);
-  try{const h={'Content-Type':'application/json'};if(a&&a.auth){h['X-User']=a.user;h['X-Auth']=a.auth}
-    const r=await fetch(RELAY+ns+path,{method:opt.method||'GET',headers:h,body:opt.body?JSON.stringify(opt.body):undefined,signal:ctl.signal,cache:'no-store'});
-    const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||('HTTP '+r.status)),{status:r.status,j});return j}
-  finally{clearTimeout(t)}}
+async function rl(path,opt={}){const a=opt.acc||ACC(),ns=opt.ns||(a&&a.ns);if(!ns)throw Object.assign(new Error('compte'),{status:0});
+  const L=RELAYS();let last;
+  for(let i=0;i<L.length;i++){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),i?15000:(opt.timeout||45000));
+    try{const h={'Content-Type':'application/json'};if(a&&a.auth){h['X-User']=a.user;h['X-Auth']=a.auth}
+      const r=await fetch(L[i]+ns+path,{method:opt.method||'GET',headers:h,body:opt.body?JSON.stringify(opt.body):undefined,signal:ctl.signal,cache:'no-store'});
+      const j=await r.json().catch(()=>({}));
+      if(r.status>=502&&r.status<=504&&i<L.length-1){last=Object.assign(new Error('HTTP '+r.status),{status:r.status});continue}
+      if(!r.ok)throw Object.assign(new Error(j.error||('HTTP '+r.status)),{status:r.status,j});return j}
+    catch(e){if(e.status&&!(e.status>=502&&e.status<=504))throw e;last=e;if(i>=L.length-1)throw e}
+    finally{clearTimeout(t)}}
+  throw last}
 const pathOf=k=>'kv/'+k.replace(':','_')+'.json',keyOf=p=>{const n=p.slice(3,-5);return n==='cfg'?'cfg':n.replace('_',':')};
 function saveGH(){localPut('gh:state',GH)}
 const DEVNAME=()=>localStorage.getItem('pn_devname')||'Appareil';
@@ -3610,7 +3618,7 @@ async function syncBoth(){const b=$('#sync2');if(!cloudOn())return openSyncModal
     if(ok){await syncOnce();refresh();toast('✔ Appareils synchronisés ('+esc(ok.n||'autre appareil')+')')}
     else toast(LASTERR?'⚠ '+LASTERR:'✔ Cet appareil est à jour. L\'autre appareil n\'a pas répondu : ouvre l\'appli dessus, il se mettra à jour tout seul.')}
   catch(e){toast('⚠ '+errTxt(e))}finally{b.disabled=false;b.textContent=lab}}
-function errTxt(e){if(!e)return'?';if(e.name==='AbortError')return'serveur trop lent (délai dépassé)';if(e.name==='TypeError')return'pas d\'internet ou serveur injoignable';if(e.status)return'serveur '+e.status+' '+(e.message||'');return(e.name||'')+' '+(e.message||String(e))}
+function errTxt(e){if(!e)return'?';if(e.name==='AbortError')return'serveur trop lent (délai dépassé)';if(e.name==='TypeError')return'pas d\'internet ou serveur injoignable';if(e.status>=502&&e.status<=504)return'serveur de synchro arrêté (erreur '+e.status+') — les données restent sur l\'appareil et partiront dès son retour';if(e.status)return'serveur '+e.status+' '+(e.message||'');return(e.name||'')+' '+(e.message||String(e))}
 async function fullSync(manual){if(!cloudOn())return;for(let i=0;i<40&&syncBusy;i++)await new Promise(r=>setTimeout(r,250));
   syncBusy=true;try{if(MAIN()){const now=Date.now();MT.cfg=now;OUT.add('cfg');for(const k in PLAN){MT['pl:'+k]=now;OUT.add('pl:'+k)}saveMT();saveOut()}
     GH.seq=0;saveGH();await pullAll();
@@ -3637,7 +3645,7 @@ function openSyncModal(fromStart){if(cloudOn()&&RESTRICT()){info(`<h2>☁️ Syn
     <label>Mot de passe<input id="cgPwd" type="password" autocomplete="off"></label>
     <label>Nom de cet appareil<input id="cgDev" value="${esc(localStorage.getItem('pn_devname')||(fromStart?'Téléphone':'Tablette'))}"></label>
     <p class="meta" id="syncStatus"></p>`}
-    <div class="row" style="margin-top:10px">${on?'<button class="btn danger" id="cgOff">Déconnecter cet appareil</button><button class="btn sec" id="cgNow">Synchroniser maintenant</button>':'<button class="btn ghost" id="cgWipe" style="color:#dc2626">🗑 Vider cet appareil</button>'}<span class="grow"></span><button class="btn ghost" id="iClose">Fermer</button>${on?'':'<button class="btn ok" id="cgOk">Se connecter</button>'}</div>`,
+    <div class="row" style="margin-top:10px">${on?'<button class="btn danger" id="cgOff">Déconnecter cet appareil</button><button class="btn sec" id="cgNow">Synchroniser maintenant</button>':'<button class="btn ghost" id="cgWipe" style="color:#dc2626">🗑 Vider cet appareil</button>'}<button class="btn ghost" id="cgRelay">🌐 Serveur</button><span class="grow"></span><button class="btn ghost" id="iClose">Fermer</button>${on?'':'<button class="btn ok" id="cgOk">Se connecter</button>'}</div>`,
   ()=>{const ok=$('#cgOk');if(ok)ok.onclick=async()=>{const nom=$('#cgUser').value.trim(),pw=$('#cgPwd').value;if(!nom||!pw)return toast('Compte et mot de passe obligatoires');
       localStorage.setItem('pn_devname',$('#cgDev').value.trim()||'Appareil');$('#syncStatus').textContent='Connexion… (jusqu\'à 1 minute la première fois)';ok.disabled=true;
       const lu=(CFG.users||[]).find(u=>u.nom.trim().toLowerCase()===nom.toLowerCase()&&u.hash);
@@ -3651,6 +3659,7 @@ function openSyncModal(fromStart){if(cloudOn()&&RESTRICT()){info(`<h2>☁️ Syn
     const md=$('#cgMainDev');if(md)md.onchange=e=>{localStorage.setItem('pn_main',e.target.checked?'1':'0');if(localStorage.getItem('pn_bg')==null)setTimeout(bgApply,300);if(e.target.checked){localStorage.setItem('pn_follow','0');$('#cgFollow').checked=false}devT=0;kick();toast(e.target.checked?'Cet appareil est le principal':'Cet appareil n\'est plus le principal')};
     const fo=$('#cgFollow');if(fo)fo.onchange=e=>{localStorage.setItem('pn_follow',e.target.checked?'1':'0');if(e.target.checked){localStorage.setItem('pn_main','0');$('#cgMainDev').checked=false}devT=0;kick();toast(e.target.checked?'Cet appareil suit le téléphone':'Cet appareil ne suit plus le téléphone')};
     const mn=$('#cgMain');if(mn)mn.onclick=async()=>{mn.disabled=true;mn.textContent='Récupération…';try{const n=await followMain();toast('✔ Planning et réglages repris du téléphone ('+n+' éléments)')}catch(e){LASTERR=errTxt(e);toast('⚠ '+LASTERR)}mn.disabled=false;mn.textContent='⬇ Reprendre maintenant ce qui est sur le téléphone'};
+    const rb=$('#cgRelay');if(rb)rb.onclick=()=>{const c=localStorage.getItem('pn_relay')||'';const v=prompt('Adresse de ton serveur de synchro (laisser vide = serveur par défaut).\nExemple : https://mon-pc.tail1234.ts.net',c);if(v===null)return;if(v.trim())localStorage.setItem('pn_relay',v.trim());else localStorage.removeItem('pn_relay');toast('Serveur : '+(v.trim()||'par défaut'));devT=0;kick()};
     const now=$('#cgNow');if(now)now.onclick=async()=>{now.disabled=true;now.textContent='Synchronisation…';try{await fullSync(true);toast(LASTERR?'⚠ '+($('#syncDot').title||LASTERR):'✔ Synchronisé — l\'autre appareil se met à jour dès que l\'appli y est ouverte')}catch(e){LASTERR=errTxt(e);toast('⚠ '+(e.status===401?'Mot de passe changé : déconnecte puis reconnecte cet appareil':LASTERR))}now.disabled=false;now.textContent='Synchroniser maintenant';closeInfo();openSyncModal()}})}
 
 /* ===================== MISE A JOUR AUTOMATIQUE ===================== */
