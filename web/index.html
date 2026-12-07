@@ -3377,7 +3377,7 @@ function renderArchives(){const A=allArchives(),ty=$('#arType').value,yr=$('#arY
 ['#arType','#arYear','#arMonth'].forEach(x=>$(x).onchange=renderArchives);
 
 /* ===================== SAUVEGARDE EN LIGNE (relais chiffré) ===================== */
-const RELAY_DEF='https://explordinateur-plan-nettoyage-sync.hf.space/api/';
+const RELAY_DEF='https://relais-restaurant.189.105.55.216.sslip.io/api/';
 const relayNorm=u=>{u=(u||'').trim();if(!u)return'';if(!/^https?:\/\//.test(u))u='https://'+u;u=u.replace(/\/+$/,'');return u.endsWith('/api')?u+'/':u+'/api/'};
 const RELAYS=()=>{const a=[];for(const u of [localStorage.getItem('pn_relay'),localStorage.getItem('pn_relay2'),RELAY_DEF]){const n=relayNorm(u);if(n&&!a.includes(n))a.push(n)}return a};
 async function nsFor(user){return 'n'+(await sha256hex('plan-nettoyage|'+String(user).trim().toLowerCase())).slice(0,24)}
