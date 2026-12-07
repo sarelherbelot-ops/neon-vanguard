@@ -4723,8 +4723,10 @@ let bz=0;new MutationObserver(()=>{if(bz)return;bz=1;try{arrange()}catch(e){}set
    const T=todayS();
    box.innerHTML='<b style="font-size:13px;letter-spacing:.1em;color:#991b1b">⏰ DATE LIMITE ATTEINTE — À VALIDER</b>'+L.map(x=>{const j=Math.round((P(T)-P(x.dlc))/864e5);return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px dotted #fca5a5;margin-top:6px"><div style="flex:1;min-width:150px"><b style="font-size:20px;color:#111">'+E(x.n)+'</b>'+(x.lot?' <span style="color:#555">· '+E(x.lot)+'</span>':'')+'<br><span style="color:#b91c1c;font-weight:700">DLC '+F(x.dlc)+' · '+(j>0?'périmé depuis '+j+' j':"aujourd'hui")+'</span></div><button class="btn danger" data-dres="jete:'+x.id+'" style="min-height:48px;font-size:16px">🗑 Jeté</button><button class="btn ok" data-dres="fini:'+x.id+'" style="min-height:48px;font-size:16px">✔ Terminé</button></div>'}).join('');
    box.querySelectorAll('[data-dres]').forEach(b=>b.onclick=()=>{const [r,id]=b.dataset.dres.split(':');res(id,r)});
-   if(Date.now()-LR()>=7200e3){localStorage.setItem('pn_dlcRing',Date.now());beep();speakIt(L);const v=document.getElementById('veille');if(v){try{v.dispatchEvent(new Event('pointerdown'))}catch(e){}}}}
- window.__dlcAlarm={due,tick:()=>{try{if(typeof CFG==='undefined'||!CFG||!CFG.users)return;if(hl())return stop();const d=new Date();if(d.getHours()*60+d.getMinutes()<480)return stop();draw(false)}catch(e){}}};
+   const n=Date.now();if(n-LR()>=7200e3){localStorage.setItem('pn_dlcRing',n);const v=document.getElementById('veille');if(v){try{v.dispatchEvent(new Event('pointerdown'))}catch(e){}}}
+   /* chaque sonnerie dure 5 minutes (un signal toutes les ~20 s), puis silence jusqu'à 2 h après le début */
+   if(fresh&&n-LR()<300e3){beep();speakIt(L)}}
+ window.__dlcAlarm={due,tick:()=>{try{if(typeof CFG==='undefined'||!CFG||!CFG.users)return;if(hl())return stop();const d=new Date();if(d.getHours()*60+d.getMinutes()<480)return stop();draw(true)}catch(e){}}};
  setInterval(window.__dlcAlarm.tick,20000);setTimeout(window.__dlcAlarm.tick,6000);
 })();
 </script>
