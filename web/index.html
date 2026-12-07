@@ -3168,7 +3168,7 @@ $('#tpPrint').onclick=()=>{const s=tpCur,{R,tot,rest}=tpCalc(s),T='style="border
     ${I.map(r=>`<tr><td ${T}><b>${esc(r.u.nom)}</b></td><td ${T} align="right">${hTxt(r.min)}</td><td ${T} align="right">${Math.round(r.pct*1000)/10} %</td><td ${T} align="right"><b>${tot?chf(r.part):''}</b></td><td ${T} style="height:11mm"></td></tr>`).join('')}</table>
     <p style="font-size:11px;color:#555">Partage au prorata des heures pointées sur le mois.${tot?' Arrondi aux 5 centimes'+(Math.abs(rest)>=0.01?' (reste '+chf(rest)+' CHF)':'')+'.':' Part = total des pourboires × pourcentage.'}</p></div>`;outDoc('Pourboires_'+s,0)};
 /* ======== AVIS CLIENTS : QR code → page web publique → avis chiffrés (clé publique du restaurant) → boîte → appli ======== */
-const AV_BOX='https://explordinateur-plan-nettoyage-avis.hf.space/api/b/',AV_PAGE='https://explordinateur-avis-clients.static.hf.space/';
+const AV_BOX='https://avis-restaurant.189.105.55.216.sslip.io/api/b/',AV_PAGE='https://avis-restaurant.189.105.55.216.sslip.io/';
 const b64u=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
 const avAll=()=>{const L=[];for(const k in AVS)L.push(...(AVS[k]||[]));return L.sort((a,b)=>b.ts-a.ts)};
