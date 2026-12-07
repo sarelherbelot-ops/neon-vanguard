@@ -4706,15 +4706,16 @@ let bz=0;new MutationObserver(()=>{if(bz)return;bz=1;try{arrange()}catch(e){}set
 (function(){
  let box=null,ring=null,AC=null;
  const E=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),F=d=>d.slice(8,10)+'/'+d.slice(5,7),P=d=>Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10));
- const hl=()=>{try{return !!(window.__hlock&&window.__hlock())}catch(e){return false}};
+ const hl=()=>{try{if(window.__hlock&&window.__hlock())return true;const ls=localStorage,k=ls.getItem('pn_kind')==='cuisine'||(ls.getItem('pn_stockOnly')==='1'&&!(typeof SALPH==='function'&&SALPH()));return !k}catch(e){return true}};
+ const LR=()=>+localStorage.getItem('pn_dlcRing')||0;
  const due=()=>{const T=todayS();return (CFG&&CFG.dlcSuivi||[]).filter(x=>x&&x.dlc&&x.dlc<=T)};
  function beep(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
    [[880,0],[660,.3],[880,.6],[660,.9],[880,1.2],[660,1.5]].forEach(a=>{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+a[1];o.type='square';o.frequency.value=a[0];g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.26);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.28)});
    if(navigator.vibrate)navigator.vibrate([300,150,300])}catch(e){}}
  function speakIt(L){try{const ss=window.speechSynthesis;if(!ss)return;ss.cancel();const u=new SpeechSynthesisUtterance('Date limite atteinte : '+L.slice(0,3).map(x=>x.n).join(', ')+'. À jeter ou à valider.');u.lang='fr-FR';ss.speak(u)}catch(e){}}
- function stop(){if(ring){clearInterval(ring);ring=null}if(box){box.remove();box=null}}
+ function stop(){if(box){box.remove();box=null}}
  function res(id,r){const i=(CFG.dlcSuivi||[]).findIndex(x=>x.id===id);if(i<0)return;const x=CFG.dlcSuivi[i],me=(typeof chMyName==='function'&&chMyName())||'';
-   (CFG.dlcLog=CFG.dlcLog||[]).push({n:x.n,dlc:x.dlc,res:r,by:me,ts:Date.now()});CFG.dlcLog=CFG.dlcLog.slice(-300);CFG.dlcSuivi.splice(i,1);put('cfg',CFG);
+   (CFG.dlcLog=CFG.dlcLog||[]).push({n:x.n,dlc:x.dlc,res:r,by:me,ts:Date.now()});CFG.dlcLog=CFG.dlcLog.slice(-300);CFG.dlcSuivi.splice(i,1);put('cfg',CFG);if(!due().length)localStorage.removeItem('pn_dlcRing');
    toast((r==='jete'?'🗑 Jeté : ':'✔ Terminé : ')+x.n);try{if(typeof redrawD==='function')redrawD()}catch(e){}draw(false)}
  window.__dlcRes=res;
  function draw(fresh){const L=due();if(!L.length)return stop();
@@ -4722,9 +4723,8 @@ let bz=0;new MutationObserver(()=>{if(bz)return;bz=1;try{arrange()}catch(e){}set
    const T=todayS();
    box.innerHTML='<b style="font-size:13px;letter-spacing:.1em;color:#991b1b">⏰ DATE LIMITE ATTEINTE — À VALIDER</b>'+L.map(x=>{const j=Math.round((P(T)-P(x.dlc))/864e5);return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px dotted #fca5a5;margin-top:6px"><div style="flex:1;min-width:150px"><b style="font-size:20px;color:#111">'+E(x.n)+'</b>'+(x.lot?' <span style="color:#555">· '+E(x.lot)+'</span>':'')+'<br><span style="color:#b91c1c;font-weight:700">DLC '+F(x.dlc)+' · '+(j>0?'périmé depuis '+j+' j':"aujourd'hui")+'</span></div><button class="btn danger" data-dres="jete:'+x.id+'" style="min-height:48px;font-size:16px">🗑 Jeté</button><button class="btn ok" data-dres="fini:'+x.id+'" style="min-height:48px;font-size:16px">✔ Terminé</button></div>'}).join('');
    box.querySelectorAll('[data-dres]').forEach(b=>b.onclick=()=>{const [r,id]=b.dataset.dres.split(':');res(id,r)});
-   if(!ring){ring=setInterval(()=>{const l=due();if(!l.length)return stop();beep();speakIt(l)},12000);fresh=true}
-   if(fresh){beep();speakIt(L);const v=document.getElementById('veille');if(v){try{v.dispatchEvent(new Event('pointerdown'))}catch(e){}}}}
- window.__dlcAlarm={due,tick:()=>{try{if(typeof CFG==='undefined'||!CFG||!CFG.users||hl())return;const d=new Date();if(d.getHours()*60+d.getMinutes()<480)return stop();draw(false)}catch(e){}}};
+   if(Date.now()-LR()>=7200e3){localStorage.setItem('pn_dlcRing',Date.now());beep();speakIt(L);const v=document.getElementById('veille');if(v){try{v.dispatchEvent(new Event('pointerdown'))}catch(e){}}}}
+ window.__dlcAlarm={due,tick:()=>{try{if(typeof CFG==='undefined'||!CFG||!CFG.users)return;if(hl())return stop();const d=new Date();if(d.getHours()*60+d.getMinutes()<480)return stop();draw(false)}catch(e){}}};
  setInterval(window.__dlcAlarm.tick,20000);setTimeout(window.__dlcAlarm.tick,6000);
 })();
 </script>
