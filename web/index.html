@@ -788,6 +788,11 @@ body.sbc header #sync2:before{content:"🔄";font-size:16px}
       <label class="row" style="gap:8px;margin:6px 0;font-size:16px"><input type="checkbox" id="hcAuto" style="width:22px;height:22px;margin:0"> <span>Sauvegarde <b>automatique</b> sur cet appareil (samedi soir + fin de mois)</span></label>
       <p class="meta" id="hcTxt"></p>
       <div class="row" style="margin-top:6px"><span class="grow"></span><button class="btn ghost" id="hcPrev">🗂 Semaine dernière</button><button class="btn ok" id="hcNow">💾 Cette semaine</button></div>
+      <div class="card" id="hubCard" style="margin-top:10px"><h3 style="margin:0 0 6px">🗄 Atelier Hub (dossier « restaurant »)</h3>
+        <p class="meta" id="hubTxt"></p>
+        <input id="hubUrl" class="in" placeholder="Adresse du Hub" style="width:100%;margin:4px 0">
+        <input id="hubPw" class="in" type="password" placeholder="Mot de passe Atelier Hub" style="width:100%;margin:4px 0" autocomplete="off">
+        <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button class="btn ok" id="hubConn">🔗 Relier</button><button class="btn" id="hubAll">📤 Tout envoyer (historique)</button><button class="btn ghost" id="hubOff">Délier</button></div></div>
       <div class="row" style="margin-top:6px"><span class="grow"></span><button class="btn sec" id="hcPdfPrev">📄 PDF semaine dernière</button><button class="btn sec" id="hcPdf">📄 PDF cette semaine</button></div>
       <div class="row" style="margin-top:6px"><span class="grow"></span><button class="btn sec" id="hcPdfHr">📄 PDF feuilles d'heures du mois</button></div></div>
     <div class="card" style="border:2px solid #dc2626"><div class="row"><h2 class="grow" style="color:#dc2626">⚠ Tâches non faites à la fermeture</h2><button class="btn sec sm" id="oVu">Marquer comme vu</button></div><div id="oList"></div></div>
@@ -1670,7 +1675,10 @@ async function heuresHTML(a,b){const body=await dossierHTML(a,b,['heures']);
     body{background:#fff;padding:10px}#printArea{display:block!important}.pg{margin-bottom:30px;border-bottom:3px dashed #ccc;padding-bottom:20px}</style></head>
     <body><div id="printArea"><div class="pg"><h1>Feuilles d'heures — du ${frD(a)} au ${frD(b)}</h1><p>${esc(CFG.nom)}. Enregistré le ${frD(todayS())} à ${hhmm(Date.now())}.</p></div>${body}</div></body></html>`}
 /* enregistre un fichier sur le téléphone (Téléchargements/Restaurant/Sauvegardes) ou dans le dossier choisi sur le PC ; renvoie false si impossible */
-async function saveBk(name,content,mime,manual){
+async function saveBk(name,content,mime,manual){let r=false;try{r=await saveBk0(name,content,mime,manual)}catch(e){}
+  if(HUBON()){const h=await hubUp(name,content,mime);if(h&&!manual)return true}
+  return r}
+async function saveBk0(name,content,mime,manual){
   if(native()&&Android.saveBackup){Android.saveBackup(name,content,mime);return true}
   const d=await pcDirGet();
   if(d){try{if(d.queryPermission&&(await d.queryPermission({mode:'readwrite'}))!=='granted'){if(!manual||(await d.requestPermission({mode:'readwrite'}))!=='granted'){pcBar(true);return false}}
@@ -1685,7 +1693,7 @@ async function haccpSave(a,b,markWeek,quiet,manual){const h=await haccpHTML(a,b)
   localStorage.setItem('pn_hcAt',Date.now());if(markWeek)localStorage.setItem('pn_hcWk',monday(a));renderHc();if(!quiet)toast('✔ Enregistré : '+nm);return true}
 function renderHc(){const c=$('#hcAuto');if(!c)return;c.checked=HCAUTO();const at=+localStorage.getItem('pn_hcAt')||0;const hr=+localStorage.getItem('pn_hrAt')||0;$('#hcTxt').innerHTML='Dernière sauvegarde HACCP : <b>'+(at?frD(ymd(new Date(at)))+' à '+hhmm(at):'jamais')+'</b><br>Dernières feuilles d\'heures (fin de mois) : <b>'+(hr?frD(ymd(new Date(hr)))+' à '+hhmm(hr):'jamais')+'</b>'}
 let HCBUSY=false;
-async function hcAutoCheck(){if(!HCAUTO()||HCBUSY)return;if(!native()&&!(await pcDirGet()))return;if(native()&&!Android.saveBackup)return;
+async function hcAutoCheck(){if(!HCAUTO()||HCBUSY)return;if(!HUBON()){if(!native()&&!(await pcDirGet()))return;if(native()&&!Android.saveBackup)return}
   HCBUSY=true;try{const n=new Date(),T=todayS(),mo=monday(T),dow=n.getDay();
     /* semaine : enregistrée le samedi à partir de 22h (ou dès que l'appli s'ouvre ensuite si elle était fermée) */
     const ready=dow===0||(dow===6&&n.getHours()>=22),wk=ready?mo:addD(mo,-7);
@@ -1697,11 +1705,48 @@ async function hcAutoCheck(){if(!HCAUTO()||HCBUSY)return;if(!native()&&!(await p
   }catch(e){}finally{HCBUSY=false}}
 if($('#hcNow')){$('#hcPdf').onclick=()=>haccpPdf(monday(todayS()),addD(monday(todayS()),5));$('#hcPdfPrev').onclick=()=>{const m=addD(monday(todayS()),-7);haccpPdf(m,addD(m,5))};$('#hcPdfHr').onclick=()=>{const t=todayS();haccpPdf(t.slice(0,8)+'01',t,true)};$('#hcNow').onclick=()=>haccpBackup('cur');$('#hcPrev').onclick=()=>haccpBackup('prev');$('#hcAuto').onchange=e=>{localStorage.setItem('pn_hcAuto',e.target.checked?'1':'0');if(e.target.checked)hcAutoCheck();renderHc()};setTimeout(renderHc,800)}
 setTimeout(hcAutoCheck,45000);setInterval(hcAutoCheck,20*60e3);
+
+/* ===== Atelier Hub : tout est aussi envoyé (en PDF) dans le dossier « restaurant » du serveur ===== */
+const HUBDEF='https://hub.189.105.55.216.sslip.io';
+function HUBURL(){return(localStorage.getItem('pn_hubUrl')||HUBDEF).replace(/\/+$/,'')}
+function HUBON(){return !!localStorage.getItem('pn_hubTok')}
+async function hubReq(path,opt){opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+localStorage.getItem('pn_hubTok')},opt.headers||{});
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),120000);try{opt.signal=c.signal;return await fetch(HUBURL()+path,opt)}finally{clearTimeout(t)}}
+async function hubUp(name,content,mime,force){if(!HUBON())return false;
+  try{const sub=/^HACCP/i.test(name)?'HACCP':/^Heures/i.test(name)?'Heures':/^sauvegarde/i.test(name)?'Sauvegardes':'Divers',folder='restaurant/'+sub,
+      sent=JSON.parse(localStorage.getItem('pn_hubSent')||'{}'),sig=name+'|'+content.length;
+    if(!force&&sent[name]===sig)return true;
+    await hubReq('/api/folders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:'restaurant'})}).catch(()=>{});
+    await hubReq('/api/folders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:folder})}).catch(()=>{});
+    const html=/\.html?$/i.test(name),fd=new FormData();fd.append('to','server');fd.append('folder',folder);fd.append('text','');if(html)fd.append('pdf','1');
+    fd.append('file',new Blob([content],{type:mime||'text/html'}),name);
+    const r=await hubReq('/api/items',{method:'POST',body:fd});
+    if(!r.ok){localStorage.setItem('pn_hubErr',r.status+' '+(await r.text()).slice(0,120));hubRender();return false}
+    sent[name]=sig;localStorage.setItem('pn_hubSent',JSON.stringify(sent));localStorage.setItem('pn_hubAt',Date.now());localStorage.removeItem('pn_hubErr');hubRender();return true}
+  catch(e){localStorage.setItem('pn_hubErr',String(e.message||e).slice(0,120));hubRender();return false}}
+function hubRender(){const t=$('#hubTxt');if(!t)return;const at=+localStorage.getItem('pn_hubAt')||0,er=localStorage.getItem('pn_hubErr');
+  t.innerHTML=(HUBON()?'✅ <b>Relié</b>. ':'⚪ Non relié. ')+'Les PDF (HACCP du samedi, heures de fin de mois) et les sauvegardes partent automatiquement dans le dossier <b>restaurant</b>.'+(at?'<br>Dernier envoi : <b>'+frD(ymd(new Date(at)))+' à '+hhmm(at)+'</b>':'')+(er?'<br><span style="color:#c0392b">⚠ Dernière erreur : '+esc(er)+'</span>':'');
+  if($('#hubUrl'))$('#hubUrl').value=HUBURL();if($('#hubOff'))$('#hubOff').style.display=HUBON()?'':'none';if($('#hubAll'))$('#hubAll').style.display=HUBON()?'':'none';if($('#hubPw'))$('#hubPw').style.display=HUBON()?'none':''}
+async function hubPair(){const pw=$('#hubPw').value;if(!pw)return toast('Tape le mot de passe du Hub');localStorage.setItem('pn_hubUrl',($('#hubUrl').value||HUBDEF).trim());
+  try{toast('Connexion…');const r=await fetch(HUBURL()+'/api/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw,name:'Restaurant '+(native()?'(appli Android)':'(web)'),type:'autre',platform:'Appli Restaurant'})}),j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.token)return toast('⚠ '+(j.error||('Erreur '+r.status)));
+    localStorage.setItem('pn_hubTok',j.token);$('#hubPw').value='';localStorage.removeItem('pn_hubErr');hubRender();toast('✔ Relié à Atelier Hub');
+    const ok=await hubUp('sauvegarde_'+todayS()+'.json',backupJSON(),'application/json',true);if(ok)toast('✔ Premier fichier envoyé dans « restaurant »')}
+  catch(e){toast('⚠ Hub injoignable : '+(e.message||e))}}
+let HUBALL=false;
+async function hubAll(){if(HUBALL||!HUBON())return;HUBALL=true;try{const T=todayS(),st=CFG.start&&CFG.start<T?CFG.start:addD(T,-90);let ok=0,ko=0;
+    await hubUp('sauvegarde_'+T+'.json',backupJSON(),'application/json',true)?ok++:ko++;
+    let w=monday(st),n=0;while(w<=T&&n<80){toast('Envoi semaine '+isoWeek(w)+'…');const b=addD(w,6)>T?T:addD(w,6);(await hubUp('HACCP_semaine_'+w+'.html',await haccpHTML(w,b),'text/html',true))?ok++:ko++;w=addD(w,7);n++}
+    let y=+st.slice(0,4),m=+st.slice(5,7)-1;const ty=+T.slice(0,4),tm=+T.slice(5,7)-1;
+    while(y<ty||(y===ty&&m<=tm)){const a=ymd(new Date(y,m,1)),b=ymd(new Date(y,m+1,0));toast('Envoi heures '+a.slice(0,7)+'…');(await hubUp('Heures_'+a.slice(0,7)+'.html',await heuresHTML(a,b>T?T:b),'text/html',true))?ok++:ko++;m++;if(m>11){m=0;y++}}
+    toast(ko?'⚠ '+ok+' envoyés, '+ko+' échecs (voir l\'erreur)':'✔ Tout est envoyé : '+ok+' fichiers dans « restaurant »')}
+  catch(e){toast('⚠ '+(e.message||e))}finally{HUBALL=false}}
+if($('#hubConn')){$('#hubConn').onclick=hubPair;$('#hubAll').onclick=hubAll;$('#hubOff').onclick=()=>{if(confirm('Délier cette appli du Hub ?')){localStorage.removeItem('pn_hubTok');hubRender()}};setTimeout(hubRender,900)}
 let PCDIR=null;
 async function pcDirGet(){if(PCDIR)return PCDIR;if(!idb)return null;return new Promise(res=>{try{const q=idb.transaction(ST).objectStore(ST).get('fsdir');q.onsuccess=()=>{PCDIR=q.result||null;res(PCDIR)};q.onerror=()=>res(null)}catch(e){res(null)}})}
 async function pcWrite(dir,name,content){const f=await dir.getFileHandle(name,{create:true});const w=await f.createWritable();await w.write(content);await w.close()}
 async function autoBackup(force){const T=todayS();if(!force&&localStorage.getItem('pn_autobk')===T)return;
-  try{const j=backupJSON(),nj='sauvegarde_'+T+'.json';
+  try{const j=backupJSON(),nj='sauvegarde_'+T+'.json';if(HUBON())hubUp(nj,j,'application/json',true);
     if(native()&&Android.saveBackup){Android.saveBackup(nj,j,'application/json')}
     else{const d=await pcDirGet();if(!d){if(force)toast('Choisis d\'abord le dossier de sauvegarde sur ce PC');return}
       if(d.queryPermission&&(await d.queryPermission({mode:'readwrite'}))!=='granted'){if(!force||(await d.requestPermission({mode:'readwrite'}))!=='granted'){$('#bkWarn')&&($('#bkWarn').textContent='⚠ Autorisation du dossier à redonner');pcBar(true);return}}
