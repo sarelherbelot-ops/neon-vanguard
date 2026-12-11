@@ -725,6 +725,7 @@ body.sbc header #sync2:before{content:"🔄";font-size:16px}
   <div id="cmCats" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;align-items:start"></div>
   <div class="card"><b>Articles supplémentaires / notes patron</b><textarea id="cmExtra" rows="4" placeholder="ex : 2 kg de champignons, nouvelle marque de crème…"></textarea></div>
 </section>
+<section id="v-caisse" class="hidden"></section>
 <section id="v-pdj" class="hidden">
   <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><h2 style="margin:0">🍽 Plat du jour</h2><span class="grow"></span><button class="btn sec sm" id="pjPrint">🖨 Imprimer le menu</button><button class="btn ok sm" id="pjPhoto">📷 Photo du menu</button><button class="btn ghost sm" id="pjEdit">✏️ Écrire les plats</button></div>
   <div class="card"><div class="row" style="align-items:center"><button class="btn ghost sm" id="pjPrev">◀</button><b class="grow" id="pjTitle" style="text-align:center;font-size:18px"></b><button class="btn ghost sm" id="pjNext">▶</button></div>
@@ -1222,7 +1223,7 @@ window.addEventListener('resize',()=>{if(!$('#mSign').classList.contains('hidden
 
 /* ===================== NAVIGATION ===================== */
 let VIEW='jour',curDay=todayS(),curWeek=monday(todayS()),calY=new Date().getFullYear(),calM=new Date().getMonth();
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='caisse'){openCaisse();return}if(b.dataset.v==='jour'){curDay=todayS();TMO=null}show(b.dataset.v)});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='jour'){curDay=todayS();TMO=null}show(b.dataset.v)});
 /* Contrôle caisse à distance (Cashmag via AnyDesk). Appui simple : se connecter. Appui long : changer l'ID. */
 function cvAddr(){try{return localStorage.getItem('cv_caisse')||''}catch(e){return ''}}
 function cvSet(v){try{localStorage.setItem('cv_caisse',(v||'').trim())}catch(e){}}
@@ -1237,10 +1238,71 @@ function cvReconfig(){var n=prompt("ID AnyDesk de la caisse (vide = ouvrir AnyDe
   b.addEventListener('contextmenu',function(e){e.preventDefault();cvReconfig();});})();
 /* garder l'onglet Contrôle caisse juste avant Réglages même après réordonnancement */
 (function(){if(typeof applyNav!=='function')return;var _an=applyNav;applyNav=function(){_an.apply(this,arguments);try{var nav=document.querySelector('nav');var c=nav&&nav.querySelector('button[data-v=caisse]');var p=nav&&nav.querySelector('button[data-v=params]');if(nav&&c){p?nav.insertBefore(c,p):nav.appendChild(c);}}catch(e){}};})();
+/* ===================== CONTRÔLE CAISSE (écran service + pilotage) ===================== */
+function renderCaisse(){
+  var cov=0,actN=0,platTxt='Pas de plat du jour défini',rows='';
+  try{
+    var T=todayS(),L=resaOf(T),act=L.filter(function(r){return r.etat!=='annule'});
+    actN=act.length;cov=act.reduce(function(a,r){return a+(+r.nb||0)},0);
+    var pj=(((CFG.pdj||{})[monday(T)]||{}).j||{})[wd(T)];
+    if(pj&&pj.plat)platTxt=esc(pj.plat);
+    var sorted=L.slice().sort(function(a,b){return (a.heure||'').localeCompare(b.heure||'')});
+    rows=sorted.map(function(r){
+      if(r.etat==='annule')return '';
+      var st=r.etat==='arrive'?'<span style="color:#16a34a;font-weight:700">✔ arrivé</span>'
+        :r.etat==='absent'?'<span style="color:#d97706;font-weight:700">⚠ pas venu</span>'
+        :'<button class="btn ok sm" data-arr="'+r.id+'" style="padding:7px 14px">✓ Arrivé</button>';
+      return '<div class="caRow" data-rs="'+r.id+'"><div class="caT">'+esc(r.heure||'')+'</div><div class="caN">'+esc(r.nom||'')+'<small> · '+(+r.nb||0)+' pers.</small></div><div class="caS">'+st+'</div></div>';
+    }).join('');
+  }catch(e){rows='<p class="meta">Réservations indisponibles.</p>'}
+  var an=(CFG.annonce&&CFG.annonce.txt)?CFG.annonce:null;
+  var anHtml=an?'<div class="caAnn">'+esc(an.txt)+'</div>':'<div class="caAnn vide">Aucune annonce. Touche « Écrire » pour le mot du service.</div>';
+  var cid=(typeof cvAddr==='function'?cvAddr():'');
+  $('#v-caisse').innerHTML=''
+   +'<style>'
+   +'#v-caisse .caGrid{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;align-items:start}'
+   +'@media(max-width:820px){#v-caisse .caGrid{grid-template-columns:1fr}}'
+   +'#v-caisse .caCol{display:flex;flex-direction:column;gap:14px}'
+   +'#v-caisse .caTiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}'
+   +'#v-caisse .caBig{font-size:40px;font-weight:300;line-height:1;color:#1f4a33;margin:4px 0}'
+   +'#v-caisse .caPj{font-size:18px;font-weight:600;margin:6px 0}'
+   +'#v-caisse .caRow{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--line,#eee);cursor:pointer}'
+   +'#v-caisse .caRow:last-child{border-bottom:0}'
+   +'#v-caisse .caT{font-weight:700;color:#8a7a2e;width:52px;flex:none}'
+   +'#v-caisse .caN{flex:1}#v-caisse .caN small{color:#888}'
+   +'#v-caisse .caCtrl{background:linear-gradient(158deg,#1f4a33,#2d5f41);color:#eaf3ec}'
+   +'#v-caisse .caCtrl .meta,#v-caisse .caCtrl p{color:#bcd6c2}'
+   +'#v-caisse .caIc{width:54px;height:54px;border-radius:14px;background:rgba(123,228,155,.16);border:1px solid rgba(123,228,155,.4);display:flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:10px}'
+   +'#v-caisse .caAnn{background:#faf7ee;border:1px dashed #e2d7b5;border-radius:12px;padding:12px;margin-top:8px;font-size:15px;line-height:1.5}'
+   +'#v-caisse .caAnn.vide{color:#999;font-style:italic}'
+   +'</style>'
+   +'<div class="caGrid">'
+   +'<div class="caCol">'
+   +'<div class="caTiles">'
+   +'<div class="card"><div class="meta">🍽 Couverts</div><div class="caBig">'+cov+'</div><small class="meta">'+actN+' réservation(s)</small></div>'
+   +'<div class="card" id="caPdj" style="cursor:pointer"><div class="meta">🥘 Plat du jour</div><div class="caPj">'+platTxt+'</div><small class="meta">Touche pour modifier</small></div>'
+   +'</div>'
+   +'<div class="card"><div class="row"><div class="meta grow">📞 Réservations &amp; arrivées</div><button class="btn sec sm" id="caResa">Gérer ▸</button></div><div class="caList">'+(rows||'<p class="meta">Aucune réservation aujourd\'hui.</p>')+'</div></div>'
+   +'</div>'
+   +'<div class="caCol">'
+   +'<div class="card caCtrl"><div class="caIc">🖥</div><h2 style="margin:0 0 4px">Piloter la caisse</h2><p class="meta" style="margin:0 0 12px">Ouvre Cashmag en écran partagé. Un tap et tu es connecté.</p>'
+   +'<button class="btn" id="caGo" style="width:100%;background:#7be49b;color:#09351d;font-weight:800">▶ Ouvrir la caisse</button>'
+   +(cid?'<div class="meta" style="margin-top:10px">AnyDesk · '+esc(cid)+'</div>':'<div class="meta" style="margin-top:10px">Appui long sur l\'onglet pour régler l\'ID</div>')
+   +'</div>'
+   +'<div class="card"><div class="row"><div class="meta grow">📢 Annonce équipe</div><button class="btn sec sm" id="caAnnEdit">✎ Écrire</button></div>'+anHtml+'</div>'
+   +'</div>'
+   +'</div>';
+  var go=$('#caGo');if(go)go.onclick=openCaisse;
+  var rg=$('#caResa');if(rg)rg.onclick=function(){show('resa')};
+  var pp=$('#caPdj');if(pp)pp.onclick=function(){show('pdj')};
+  document.querySelectorAll('#v-caisse [data-arr]').forEach(function(b){b.onclick=function(e){e.stopPropagation();try{var f=findResa(b.dataset.arr);if(f){f.r.etat='arrive';f.r.mod=Date.now();saveRs(f.mo);renderCaisse();try{resaBanner()}catch(_){}toast(f.r.nom+' : arrivé')}}catch(_){}}});
+  document.querySelectorAll('#v-caisse [data-rs]').forEach(function(el){el.onclick=function(){try{editResa(el.dataset.rs)}catch(_){}}});
+  var ae=$('#caAnnEdit');if(ae)ae.onclick=function(){var cur=(CFG.annonce&&CFG.annonce.txt)||'';var t=prompt("Annonce pour l'équipe (plat à pousser, « plus de perche », terrasse fermée…).\nLaisse vide pour effacer :",cur);if(t===null)return;CFG.annonce=t.trim()?{txt:t.trim(),ts:Date.now()}:null;try{put('cfg',CFG)}catch(_){}try{if(typeof cloudOn==='function'&&cloudOn()&&typeof syncOnce==='function')syncOnce()}catch(_){}renderCaisse();toast('Annonce mise à jour')};
+}
 function show(v){if(typeof SALPH==='function'&&SALPH()){v='resa';document.body.classList.add('accueil')}if(typeof STOCKONLY==='function'&&STOCKONLY()){v='stock';document.body.classList.add('stockonly');const sb=$('#soBar');if(sb)sb.classList.remove('hidden')}if(v==='tips'&&!(tpUnlock>Date.now())){if(RESTRICT())return;tpGate().then(ok=>{if(ok)show('tips')});return}if(v!=='tips')tpUnlock=0;if(v==='params'&&RESTRICT()){toast('Réglages réservés au responsable');v='jour'}VIEW=v;setTimeout(()=>{const b=document.querySelector('nav button.on');if(b&&b.scrollIntoView)try{b.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}},0);if(v!=='point')plEdit=false;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-    ['jour','point','semaine','cal','resa','pdj','hotel','cmd','stock','avis','tips','chat','instr','params'].forEach(x=>$('#v-'+x).classList.toggle('hidden',x!==v));
-  if(v==='jour')renderDay();if(v==='point')renderPoint();if(v==='semaine')renderWeek();if(v==='cal')renderCal();if(v==='resa')renderResa();if(v==='hotel')renderHotel();if(v==='cmd')renderCmd();if(v==='stock')renderStock();if(v==='avis')renderAvis();if(v==='tips')renderTips();if(v==='chat')renderChat();if(v==='instr')renderInstr();if(v==='pdj')renderPdj();
+    ['jour','point','semaine','cal','resa','pdj','hotel','cmd','stock','avis','tips','chat','instr','params','caisse'].forEach(x=>$('#v-'+x).classList.toggle('hidden',x!==v));
+  if(v==='jour')renderDay();if(v==='point')renderPoint();if(v==='semaine')renderWeek();if(v==='cal')renderCal();if(v==='resa')renderResa();if(v==='hotel')renderHotel();if(v==='cmd')renderCmd();if(v==='stock')renderStock();if(v==='avis')renderAvis();if(v==='tips')renderTips();if(v==='chat')renderChat();if(v==='instr')renderInstr();if(v==='pdj')renderPdj();if(v==='caisse')renderCaisse();
   if(v==='params'){$('#lockBox').classList.remove('hidden');$('#paramBox').classList.add('hidden')}
   scrollTo(0,0)}
 
@@ -1518,7 +1580,7 @@ function RESTRICT(){{const o=window.__asU&&window.__asU();if(o)return o.role!=='
 let roPrev=null;function applyRestrict(){const r=RESTRICT(),ro=RO();document.body.classList.toggle('restricted',r);document.body.classList.toggle('readonly',ro);
   {const b=document.getElementById('roBar');if(b&&ro){const u=CUR_U(),nx=nextDuty(u);b.textContent='📱 Accès à distance : consultation seulement.'+(u&&u.role!=='boss'?(nx!=null?' Tu pourras pointer et tout utiliser à partir de '+pad(Math.floor(nx/60))+'h'+pad(nx%60)+'.':' Tu pourras pointer et tout utiliser pendant tes heures prévues au planning.'):' Tout se fait sur la tablette du restaurant.')}}
   if(roPrev!==null&&roPrev!==ro){roPrev=ro;try{show(VIEW)}catch(e){}}roPrev=ro;if(r&&VIEW==='params')show('jour')}
-function refresh(){try{ivAlertCheck()}catch(e){}applyRestrict();chatCheck();try{ptCheck()}catch(e){}resaBanner();if(VIEW==='resa')renderResa();if(VIEW==='hotel')renderHotel();if(VIEW==='cmd'&&!cmTyping())renderCmd();if(VIEW==='stock'&&document.activeElement!==$('#ivQ'))renderStock();if(VIEW==='avis')renderAvis();try{avCheck();avRingCheck()}catch(e){}oubliBadge();if(VIEW==='jour')renderDay();if(VIEW==='point')renderPoint();if(VIEW==='semaine')renderWeek();if(VIEW==='cal')renderCal();if(VIEW==='pdj')renderPdj();if(VIEW==='instr'&&!$('#mInfo').classList.contains('show'))renderInstr()}
+function refresh(){try{ivAlertCheck()}catch(e){}applyRestrict();chatCheck();try{ptCheck()}catch(e){}resaBanner();if(VIEW==='resa')renderResa();if(VIEW==='hotel')renderHotel();if(VIEW==='cmd'&&!cmTyping())renderCmd();if(VIEW==='stock'&&document.activeElement!==$('#ivQ'))renderStock();if(VIEW==='avis')renderAvis();try{avCheck();avRingCheck()}catch(e){}oubliBadge();if(VIEW==='jour')renderDay();if(VIEW==='point')renderPoint();if(VIEW==='semaine')renderWeek();if(VIEW==='cal')renderCal();if(VIEW==='pdj')renderPdj();if(VIEW==='caisse')try{renderCaisse()}catch(e){}if(VIEW==='instr'&&!$('#mInfo').classList.contains('show'))renderInstr()}
 
 /* ===================== VUE SEMAINE ===================== */
 function weekDays(m){const out=[];for(let i=0;i<7;i++){const s=addD(m,i);if(i<6||!isClosed(s))out.push(s)}return out}
