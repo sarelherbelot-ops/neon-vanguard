@@ -489,6 +489,7 @@ body.sbc header #sync2:before{content:"🔄";font-size:16px}
     <button data-v="cal">📅 Calendrier</button>
     <button data-v="resa">📞 Réservations</button>
     <button data-v="instr">📖 Instructions</button>
+    <button data-v="caisse">🖥 Contrôle caisse</button>
     <button data-v="params">⚙️ Réglages</button>
   </nav>
 </header>
@@ -1221,7 +1222,19 @@ window.addEventListener('resize',()=>{if(!$('#mSign').classList.contains('hidden
 
 /* ===================== NAVIGATION ===================== */
 let VIEW='jour',curDay=todayS(),curWeek=monday(todayS()),calY=new Date().getFullYear(),calM=new Date().getMonth();
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='jour'){curDay=todayS();TMO=null}show(b.dataset.v)});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='caisse'){openCaisse();return}if(b.dataset.v==='jour'){curDay=todayS();TMO=null}show(b.dataset.v)});
+/* Contrôle caisse à distance (Cashmag via AnyDesk). Appui simple : se connecter. Appui long : changer l'ID. */
+function cvAddr(){try{return localStorage.getItem('cv_caisse')||''}catch(e){return ''}}
+function cvSet(v){try{localStorage.setItem('cv_caisse',(v||'').trim())}catch(e){}}
+function openCaisse(){var a=cvAddr();if(!a){a=prompt("ID AnyDesk de la caisse (9 chiffres).\nLaisse vide pour juste ouvrir AnyDesk et choisir la caisse :","");if(a===null)return;a=(a||'').trim();cvSet(a);}
+  if(window.Android&&Android.ouvrirCaisse){Android.ouvrirCaisse('anydesk',a);}else{alert("Le contrôle caisse marche dans l'application installée (pas dans le navigateur).");}}
+function cvReconfig(){var n=prompt("ID AnyDesk de la caisse (vide = ouvrir AnyDesk à la main) :",cvAddr());if(n===null)return;cvSet(n);alert("Enregistré.");}
+(function(){var b=document.querySelector('nav button[data-v=caisse]');if(!b)return;var t=null;
+  b.addEventListener('touchstart',function(){t=setTimeout(function(){t=null;cvReconfig();},650);},{passive:true});
+  b.addEventListener('touchend',function(){if(t){clearTimeout(t);t=null;}});
+  b.addEventListener('contextmenu',function(e){e.preventDefault();cvReconfig();});})();
+/* garder l'onglet Contrôle caisse juste avant Réglages même après réordonnancement */
+(function(){if(typeof applyNav!=='function')return;var _an=applyNav;applyNav=function(){_an.apply(this,arguments);try{var nav=document.querySelector('nav');var c=nav&&nav.querySelector('button[data-v=caisse]');var p=nav&&nav.querySelector('button[data-v=params]');if(nav&&c){p?nav.insertBefore(c,p):nav.appendChild(c);}}catch(e){}};})();
 function show(v){if(typeof SALPH==='function'&&SALPH()){v='resa';document.body.classList.add('accueil')}if(typeof STOCKONLY==='function'&&STOCKONLY()){v='stock';document.body.classList.add('stockonly');const sb=$('#soBar');if(sb)sb.classList.remove('hidden')}if(v==='tips'&&!(tpUnlock>Date.now())){if(RESTRICT())return;tpGate().then(ok=>{if(ok)show('tips')});return}if(v!=='tips')tpUnlock=0;if(v==='params'&&RESTRICT()){toast('Réglages réservés au responsable');v='jour'}VIEW=v;setTimeout(()=>{const b=document.querySelector('nav button.on');if(b&&b.scrollIntoView)try{b.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}},0);if(v!=='point')plEdit=false;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
     ['jour','point','semaine','cal','resa','pdj','hotel','cmd','stock','avis','tips','chat','instr','params'].forEach(x=>$('#v-'+x).classList.toggle('hidden',x!==v));
@@ -4304,7 +4317,8 @@ const remoteActor=()=>{try{const a=ACC();if(a&&a.user&&RESTRICT()&&!TAB())return
 const actor=()=>window.__sesU()||remoteActor();
 const saveS=()=>{try{SES?localStorage.setItem('pn_ses',JSON.stringify(SES)):localStorage.removeItem('pn_ses')}catch(e){}};
 const FIX=()=>localStorage.getItem('pn_fixSes')==='1';
-const usable=()=>(CFG.users||[]).filter(u=>u.hash&&!u.hide&&(!FIX()||u.role==='admin'));
+const KITCH=()=>localStorage.getItem('pn_kind')==='cuisine';
+const usable=()=>(CFG.users||[]).filter(u=>u.hash&&!u.hide&&(KITCH()?window.__isSess(u):(!FIX()||u.role==='admin')));
 const allU=()=>(CFG.users||[]).filter(u=>u.hash&&!u.hide);
 const active=()=>TAB()&&allU().length>0;
 window.__sesU=()=>{if(!TAB()||!SES||!CFG||!CFG.users)return null;return CFG.users.find(x=>x.id===SES.uid)||null};
@@ -4402,6 +4416,7 @@ const _p=window.punch;window.punch=async function(uid){if(localStorage.getItem('
  try{if(active()&&had&&!openShift(uid)){const u=userById(uid),mine=!SES||SES.uid===uid,chef=u&&u.role==='chef';if(mine||!chef)setTimeout(()=>lockNow('👋 Bonne journée '+(u?u.nom:'')+' — départ pointé à '+hhmm(Date.now())),700)}}catch(e){}return r};
 /* démarrage + surveillance */
 setInterval(()=>{try{if(!CFG||!CFG.users)return;if(!snapOk&&(active()||remoteActor()))snapAll();
+ if(active()&&KITCH()){const ku=(CFG.users||[]).find(x=>window.__isSess(x));if(ku&&(!SES||SES.uid!==ku.id)){SES={uid:ku.id,ts:Date.now()};saveS();if(ov){ov.remove();ov=null}try{applyRestrict();drawPill()}catch(e){}}}
  if(active()){if(SES&&Date.now()-SES.ts>14*36e5&&!(FIX()&&(userById(SES.uid)||{}).role!=='admin')&&!(window.__isSess&&window.__isSess(userById(SES.uid)))){SES=null;saveS()}if(!SES&&!ov)lockUI();drawPill()}else{if(ov){ov.remove();ov=null}drawPill()}}catch(e){}},1500);
 /* paragraphe simple : cette tablette = sessions */
 function tabSimple(){const p=document.getElementById('v-params');if(!p)return;let c=document.getElementById('tabSimple');
