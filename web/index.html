@@ -628,6 +628,7 @@ body.sbc header #sync2:before{content:"🔄";font-size:16px}
       <label class="grow">Du<input type="date" id="phFrom"></label>
       <label class="grow">Au<input type="date" id="phTo"></label>
       <label class="grow">Compte<select id="phUser"></select></label>
+      <button class="adm-only btn sec" id="phAdd" style="margin-top:18px">➕ Ajouter</button>
       <button class="adm-only btn sec" id="phImport" style="margin-top:18px">📥 Importer</button>
       <button class="btn sec" id="phPdf" style="margin-top:18px">🖨 Imprimer / PDF</button>
       <button class="btn sec" id="phCsv" style="margin-top:18px">⬇ Excel</button>
@@ -3481,6 +3482,24 @@ async function showPunch(d,id){const e=(PTS[d]||[]).find(x=>x.id===id);if(!e)ret
 function savePhoto(name,dataUrl){const b64=dataUrl.split(',')[1];
   if(native()&&Android.saveBase64){Android.saveBase64(name,b64,'image/jpeg');return}
   const a=document.createElement('a');a.href=dataUrl;a.download=name;a.click()}
+
+/* pointage oublié : l'administrateur peut en ajouter un à la main */
+$('#phAdd').onclick=async()=>{const a=await askAuth('Ajouter un pointage oublié',['admin']);if(!a)return;
+  const T=todayS(),opts=staff().map(u=>`<option value="${u.id}">${esc(u.nom)}</option>`).join('');
+  info(`<h2>➕ Ajouter un pointage oublié</h2>
+    <label>Compte<select id="nuU">${opts}</select></label>
+    <label>Date de l'arrivée<input type="date" id="nuD" value="${T}"></label>
+    <div class="row" style="gap:8px"><label class="grow">Arrivée<input type="time" id="nuIn"></label><label class="grow">Départ<input type="time" id="nuOut"></label></div>
+    <p class="meta">Si le départ est avant l'arrivée, il est compté le lendemain (service qui finit après minuit). Laisse « Départ » vide pour un service encore en cours.</p>
+    <div class="row" style="margin-top:12px"><span class="grow"></span><button class="btn ghost" id="iClose">Annuler</button><button class="btn ok" id="nuOk">Ajouter</button></div>`,
+  ()=>{$('#nuOk').onclick=()=>{const uid=$('#nuU').value,u=(CFG.users||[]).find(x=>x.id===uid),d=$('#nuD').value,ti=$('#nuIn').value,to=$('#nuOut').value;
+      if(!u||!d||!ti)return toast('Choisis le compte, la date et l\'heure d\'arrivée');
+      const tin=new Date(d+'T'+ti).getTime();let tout=null;if(to){tout=new Date(d+'T'+to).getTime();if(tout<=tin)tout+=864e5}
+      if(!tin||(tout&&tout-tin>20*36e5))return toast('Heures incohérentes');
+      if((PTS[d]||[]).some(x=>x.uid===uid&&x.in===tin))return toast('Ce pointage existe déjà');
+      const e={id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),uid:u.id,nom:u.nom,in:tin,...(tout?{out:tout,outSrc:'manuel'}:{}),edit:'ajouté par '+a.nom+' le '+frD(todayS())};
+      (PTS[d]=PTS[d]||[]).push(e);savePts(d);closeInfo();try{logAdd([['➕','Pointage ajouté : '+u.nom+' le '+frD(d)]])}catch(x){}
+      $('#phFrom').value<=d&&d<=$('#phTo').value||(($('#phFrom').value=tpStart(d)),($('#phTo').value=tpEnd(tpStart(d))));renderPH();try{renderPoint()}catch(x){}toast('✔ Pointage ajouté pour '+u.nom)}})};
 $('#phPdf').onclick=()=>{const R=phRows();if(!R.length)return toast('Rien à imprimer');
   const a=$('#phFrom').value,b=$('#phTo').value,by={};for(const x of R)(by[x.e.uid]=by[x.e.uid]||{nom:x.e.nom,rows:[]}).rows.push(x);
   const T='style="border:1px solid #999;padding:1px 4px;text-align:left;white-space:nowrap"',TH='style="border:1px solid #999;padding:2px 4px;text-align:left;white-space:nowrap;background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact"';
