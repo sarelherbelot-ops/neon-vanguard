@@ -482,6 +482,7 @@ body.sbc header #sync2:before{content:"🔄";font-size:16px}
     <button data-v="hotel">🏨 Hôtel</button>
     <button data-v="cmd">🛒 Commandes</button>
     <button data-v="pdj">🍽 Plat du jour</button>
+    <button data-v="carte">🍽 Carte</button>
     <button data-v="stock">📦 Stock</button>
     <button data-v="temp">🌡 Températures</button>
     <button data-v="chat">💬 Messages</button>
@@ -733,6 +734,7 @@ body.sbc header #sync2:before{content:"🔄";font-size:16px}
   <div id="pjImg"></div><div id="pjList"></div>
   <input type="file" id="pjFile" accept="image/*" class="hidden"><div class="row"><button class="btn ghost sm hidden" id="pjCopy">📋 Copier la semaine d'avant</button></div></div>
 </section>
+<section id="v-carte" class="hidden"><div id="carteBox"></div></section>
 <section id="v-instr" class="hidden">
   <div class="row" style="align-items:center;margin-bottom:8px"><h2 class="grow" style="margin:0">📖 Instructions</h2><button class="btn ok" id="inNew">➕ Nouvelle instruction</button></div>
   <div class="card" style="background:linear-gradient(120deg,#1e3a8a,#7f1d1d);color:#fff;display:flex;align-items:center;gap:12px"><div style="font-size:34px">📘</div><div class="grow"><b style="font-size:17px">Guide complet de l'application</b><div style="font-size:13px;opacity:.9">15 pages illustrées : tout expliqué pas à pas</div></div><button class="btn" id="inGuide" style="background:#fff;color:#1e3a8a">Ouvrir le PDF</button></div>
@@ -1302,8 +1304,8 @@ function renderCaisse(){
 }
 function show(v){if(typeof SALPH==='function'&&SALPH()){v='resa';document.body.classList.add('accueil')}if(typeof STOCKONLY==='function'&&STOCKONLY()){v='stock';document.body.classList.add('stockonly');const sb=$('#soBar');if(sb)sb.classList.remove('hidden')}if(v==='tips'&&!(tpUnlock>Date.now())){if(RESTRICT())return;tpGate().then(ok=>{if(ok)show('tips')});return}if(v!=='tips')tpUnlock=0;if(v==='params'&&RESTRICT()){toast('Réglages réservés au responsable');v='jour'}VIEW=v;setTimeout(()=>{const b=document.querySelector('nav button.on');if(b&&b.scrollIntoView)try{b.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}},0);if(v!=='point')plEdit=false;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-    ['jour','point','semaine','cal','resa','pdj','hotel','cmd','stock','avis','tips','chat','instr','params','caisse'].forEach(x=>$('#v-'+x).classList.toggle('hidden',x!==v));
-  if(v==='jour')renderDay();if(v==='point')renderPoint();if(v==='semaine')renderWeek();if(v==='cal')renderCal();if(v==='resa')renderResa();if(v==='hotel')renderHotel();if(v==='cmd')renderCmd();if(v==='stock')renderStock();if(v==='avis')renderAvis();if(v==='tips')renderTips();if(v==='chat')renderChat();if(v==='instr')renderInstr();if(v==='pdj')renderPdj();if(v==='caisse')renderCaisse();
+    ['jour','point','semaine','cal','resa','pdj','hotel','cmd','stock','avis','tips','chat','instr','params','caisse','carte'].forEach(x=>$('#v-'+x).classList.toggle('hidden',x!==v));
+  if(v==='jour')renderDay();if(v==='point')renderPoint();if(v==='semaine')renderWeek();if(v==='cal')renderCal();if(v==='resa')renderResa();if(v==='hotel')renderHotel();if(v==='cmd')renderCmd();if(v==='stock')renderStock();if(v==='avis')renderAvis();if(v==='tips')renderTips();if(v==='chat')renderChat();if(v==='instr')renderInstr();if(v==='pdj')renderPdj();if(v==='caisse')renderCaisse();if(v==='carte')renderCarte();
   if(v==='params'){$('#lockBox').classList.remove('hidden');$('#paramBox').classList.add('hidden')}
   scrollTo(0,0)}
 
@@ -1834,12 +1836,14 @@ async function hubShow(f){hubOv(f.name.replace(/\.pdf$/i,'').replace(/_/g,' '));
 
 /* carte en ligne : cocher / décocher un plat (disponible ou épuisé) */
 function carteLien(){return 'https://lacroixvert.duckdns.org'}
-async function hubCarte(){if(!HUBON())return toast('Relie d\'abord l\'appli au Hub');hubOv('Carte en ligne');const B=$('#hubOvB');B.innerHTML='<p>Chargement…</p>';
+async function hubCarte(){if(!HUBON())return toast('Relie d\'abord l\'appli au Hub');hubOv('Carte en ligne');carteUI($('#hubOvB'),true)}
+async function renderCarte(){const adm=(()=>{try{const u=CUR_U();return !u||u.role==='admin'}catch(e){return true}})();const B=$('#carteBox');if(!HUBON()){B.innerHTML='<div class="card"><p>Cette tablette n\'est pas encore reliée au Hub.</p>'+(adm?'<input type="password" id="cartePw" placeholder="Mot de passe du Hub" style="width:100%;padding:10px;margin:6px 0;font-size:16px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box"><button class="btn ok" id="carteLink">🔗 Relier au Hub</button>':'<p class="meta">Demande au responsable de la relier (Réglages → Atelier Hub → Relier).</p>')+'</div>';const l=$('#carteLink');if(l)l.onclick=async()=>{$('#hubPw').value=$('#cartePw').value;await hubPair();renderCarte()};return}carteUI(B,adm)}
+async function carteUI(B,adm){B.innerHTML='<p>Chargement…</p>';const reload=()=>carteUI(B,adm);
   const post=(u,b)=>hubReq(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
   const ibox='width:100%;padding:10px;margin:2px 0 10px;font-size:16px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box';
   try{const r=await hubReq('/api/carte/admin');if(!r.ok)throw new Error('Hub '+r.status+' (mets à jour le Hub)');const D=await r.json(),out=new Set(D.out||[]);
     const prix=p=>p?'<b style="color:#8a6d2b;font-size:14px;white-space:nowrap">'+esc(p)+'</b>':'';
-    const row=(i,ex)=>'<div style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><label style="flex:1;display:flex;gap:10px;align-items:center;padding:10px 8px;background:#fff;border:1px solid #ddd;border-radius:10px;font-size:16px;min-width:0"><input type="checkbox" data-id="'+i.id+'" '+((ex?i.out:out.has(i.id))?'':'checked')+' style="width:24px;height:24px;margin:0;flex:none"><span style="flex:1;min-width:0">'+esc(i.name)+(i.perime?' <i style="color:#b3261e;font-size:12px">(expiré)</i>':'')+'</span>'+prix(i.price)+'<b class="cst" style="font-size:12px"></b></label><button class="btn" data-ed="'+i.id+'" style="padding:10px 12px;font-size:18px">✎</button>'+(ex?'<button class="btn" data-del="'+i.id+'" style="padding:10px 12px;font-size:18px;background:#b3261e">✕</button>':'')+'</div>';
+    const row=(i,ex)=>'<div style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><label style="flex:1;display:flex;gap:10px;align-items:center;padding:10px 8px;background:#fff;border:1px solid #ddd;border-radius:10px;font-size:16px;min-width:0"><input type="checkbox" data-id="'+i.id+'" '+((ex?i.out:out.has(i.id))?'':'checked')+' style="width:24px;height:24px;margin:0;flex:none"><span style="flex:1;min-width:0">'+esc(i.name)+(i.perime?' <i style="color:#b3261e;font-size:12px">(expiré)</i>':'')+'</span>'+prix(i.price)+'<b class="cst" style="font-size:12px"></b></label>'+(adm?'<button class="btn" data-ed="'+i.id+'" style="padding:10px 12px;font-size:18px">✎</button>':'')+(ex&&adm?'<button class="btn" data-del="'+i.id+'" style="padding:10px 12px;font-size:18px;background:#b3261e">✕</button>':'')+'</div>';
     const byId={};D.pages.forEach(pg=>pg.blocs.forEach(b=>[...(b.items||[]),...(b.groupes||[]).flatMap(g=>g.items)].forEach(i=>byId[i.id]=i)));
     const EX=D.extras||[],exJ=EX.filter(x=>x.type==='jour'),exS=EX.filter(x=>x.type!=='jour');
     let h='<p style="margin:0 0 10px">Coche = <b>disponible</b>. Décoche = <b>épuisé</b> (il disparaît de la carte des clients).</p><p class="meta" style="margin:0 0 10px">Lien de la carte : <b>'+esc(carteLien())+'</b></p>'+
@@ -1860,17 +1864,17 @@ async function hubCarte(){if(!HUBON())return toast('Relie d\'abord l\'appli au H
        '<div class="meta">ÉTIQUETTES</div><div style="display:flex;gap:16px;margin:4px 0 12px;font-size:16px">'+['V','SL','SG'].map(t=>'<label><input type="checkbox" class="fxG" value="'+t+'" '+((x.tags||[]).includes(t)?'checked':'')+'> '+t+'</label>').join('')+'</div>'+
        '<label style="display:flex;gap:10px;align-items:center;font-size:16px;margin:0 0 16px"><input type="checkbox" id="fxE" '+(x.expires?'checked':'')+' style="width:22px;height:22px"> Disparaît tout seul à minuit</label>'+
        '<div style="display:flex;gap:8px"><button class="btn" id="fxOK" style="flex:2">Publier sur la carte</button><button class="btn" id="fxNO" style="flex:1;background:#888">Annuler</button></div>';
-      $('#fxNO').onclick=hubCarte;
+      $('#fxNO').onclick=reload;
       $('#fxOK').onclick=async()=>{const name=$('#fxN').value.trim();if(!name)return toast('Écris le nom du plat');
-        try{const q=await post('/api/carte/extra',{id:x.id,type:$('#fxT').value,name,desc:$('#fxD').value,price:$('#fxP').value,tags:[...B.querySelectorAll('.fxG:checked')].map(c=>c.value),expires:$('#fxE').checked,renew:true});if(!q.ok)throw new Error('Hub '+q.status);toast('✔ Publié sur la carte');hubCarte()}catch(e){toast('⚠ '+(e.message||e))}}};
+        try{const q=await post('/api/carte/extra',{id:x.id,type:$('#fxT').value,name,desc:$('#fxD').value,price:$('#fxP').value,tags:[...B.querySelectorAll('.fxG:checked')].map(c=>c.value),expires:$('#fxE').checked,renew:true});if(!q.ok)throw new Error('Hub '+q.status);toast('✔ Publié sur la carte');reload()}catch(e){toast('⚠ '+(e.message||e))}}};
     const formDish=(i)=>{B.innerHTML='<h3 style="margin:0 0 10px">✎ Modifier ce plat</h3><label class="meta">NOM</label><input id="fdN" style="'+ibox+'" value="'+esc(i.name)+'"><label class="meta">DESCRIPTION</label><input id="fdD" style="'+ibox+'" value="'+esc(i.desc)+'"><label class="meta">PRIX</label><input id="fdP" style="'+ibox+'" value="'+esc(i.price)+'">'+
        '<div style="display:flex;gap:8px"><button class="btn" id="fdOK" style="flex:2">Enregistrer</button><button class="btn" id="fdNO" style="flex:1;background:#888">Annuler</button></div><button class="btn" id="fdRS" style="margin-top:12px;width:100%;background:#8a6d2b">Remettre le texte d\'origine</button>';
-      $('#fdNO').onclick=hubCarte;
-      $('#fdOK').onclick=async()=>{const name=$('#fdN').value.trim();if(!name)return toast('Le nom ne peut pas être vide');try{const q=await post('/api/carte/over',{id:i.id,name,desc:$('#fdD').value,price:$('#fdP').value});if(!q.ok)throw new Error('Hub '+q.status);toast('✔ Modifié');hubCarte()}catch(e){toast('⚠ '+(e.message||e))}};
-      $('#fdRS').onclick=async()=>{try{const q=await post('/api/carte/over',{id:i.id,reset:true});if(!q.ok)throw new Error('Hub '+q.status);toast('✔ Remis comme avant');hubCarte()}catch(e){toast('⚠ '+(e.message||e))}}};
+      $('#fdNO').onclick=reload;
+      $('#fdOK').onclick=async()=>{const name=$('#fdN').value.trim();if(!name)return toast('Le nom ne peut pas être vide');try{const q=await post('/api/carte/over',{id:i.id,name,desc:$('#fdD').value,price:$('#fdP').value});if(!q.ok)throw new Error('Hub '+q.status);toast('✔ Modifié');reload()}catch(e){toast('⚠ '+(e.message||e))}};
+      $('#fdRS').onclick=async()=>{try{const q=await post('/api/carte/over',{id:i.id,reset:true});if(!q.ok)throw new Error('Hub '+q.status);toast('✔ Remis comme avant');reload()}catch(e){toast('⚠ '+(e.message||e))}}};
     $('#cxJ').onclick=()=>formExtra(null,'jour');$('#cxS').onclick=()=>formExtra(null,'sugg');
     B.querySelectorAll('button[data-ed]').forEach(b=>b.onclick=()=>{const id=b.dataset.ed;ext(id)?formExtra(ext(id)):formDish(byId[id])});
-    B.querySelectorAll('button[data-del]').forEach(b=>b.onclick=async()=>{const x=ext(b.dataset.del);if(!confirm('Supprimer « '+(x?x.name:'')+' » de la carte ?'))return;try{const q=await post('/api/carte/extra/del',{id:b.dataset.del});if(!q.ok)throw new Error('Hub '+q.status);toast('✔ Supprimé');hubCarte()}catch(e){toast('⚠ '+(e.message||e))}})}
+    B.querySelectorAll('button[data-del]').forEach(b=>b.onclick=async()=>{const x=ext(b.dataset.del);if(!confirm('Supprimer « '+(x?x.name:'')+' » de la carte ?'))return;try{const q=await post('/api/carte/extra/del',{id:b.dataset.del});if(!q.ok)throw new Error('Hub '+q.status);toast('✔ Supprimé');reload()}catch(e){toast('⚠ '+(e.message||e))}})}
   catch(e){B.innerHTML='<p style="color:#c0392b">⚠ '+esc(e.message||String(e))+'</p>'}}
 let HUBALL=false;
 async function hubAll(){if(HUBALL||!HUBON())return;HUBALL=true;try{const T=todayS(),st=CFG.start&&CFG.start<T?CFG.start:addD(T,-90);let ok=0,ko=0;
@@ -4067,7 +4071,7 @@ const grp=(k,name,items)=>{const g=document.createElement('div');g.className='ng
  const sub=document.createElement('div');sub.className='nsub';items.forEach(b=>sub.appendChild(b));g.appendChild(h);g.appendChild(sub);return g};
 const sp=document.createElement('div');sp.className='nsp';
 if(R.cmd)R.cmd.style.display='none';
-const order=[R.jour,R.point,R.resa,grp('equipe','Équipe',[R.semaine,R.cal,R.chat]),grp('salle','Salle',[V.sz,R.pdj,V.cs,R.stock,R.avis]),grp('cuisine','Cuisine',[V.ka,V.cz,R.temp,V.rz,V.cc,V.dl,V.kr]),R.hotel,sp,R.instr,R.params,R.cmd];
+const order=[R.jour,R.point,R.resa,grp('equipe','Équipe',[R.semaine,R.cal,R.chat]),grp('salle','Salle',[V.sz,R.pdj,V.cs,R.stock,R.avis]),grp('cuisine','Cuisine',[V.ka,V.cz,R.temp,V.rz,V.cc,V.dl,V.kr,R.carte]),R.hotel,sp,R.instr,R.params,R.cmd];
 order.forEach(x=>{if(x)nav.appendChild(x)});
 R.semaine.textContent=R.semaine.textContent.replace(/^.*$/,'Tâches de la semaine');
 const names={semaine:'Tâches de la semaine',stock:'Stock',hotel:'Hôtel'};
@@ -4618,14 +4622,14 @@ const _s=window.show;window.show=function(v){const q=window.__cuis();
   if(z==='cuisine'){
    if(v==='jour'){if(window.__nk!=='jour'&&!['cuisine','recep'].includes(ZONE)){ZONE='cuisine';window.__nk='cz'}}
    else if(v==='cmd'){cmZone='cuisine';window.__nk='cc'}
-   else if(v!=='point'&&v!=='temp'&&v!=='chat'){v='point';window.__nk='point'}}
+   else if(v!=='point'&&v!=='temp'&&v!=='chat'&&v!=='carte'){v='point';window.__nk='point'}}
   else{
    if(v==='jour'){if(window.__nk!=='jour'&&ZONE!=='salle'){ZONE='salle';window.__nk='sz'}}
    else if(v==='cmd'){cmZone='salle';window.__nk='cs'}
    else if(!['point','pdj','stock','avis','resa','hotel','chat'].includes(v)){v='point';window.__nk='point'}}}
  return _s.call(this,v)};
 setInterval(()=>{try{const q=window.__cuis(),z=q?poste(q):'';const b=document.body.classList;b.toggle('rstOnly',!!q);b.toggle('cuisOnly',z==='cuisine');b.toggle('salleOnly',z==='salle');
- if(q&&(!['point','jour','cmd','chat'].concat(z==='cuisine'?['temp']:['pdj','stock','avis','resa','hotel']).includes(VIEW))){window.__nk='point';show('point')}}catch(e){}},1200);
+ if(q&&(!['point','jour','cmd','chat'].concat(z==='cuisine'?['temp','carte']:['pdj','stock','avis','resa','hotel']).includes(VIEW))){window.__nk='point';show('point')}}catch(e){}},1200);
 })();
 
 /* ===================== Sonnette cuisine → salle ===================== */
