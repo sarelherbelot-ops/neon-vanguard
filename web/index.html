@@ -1810,7 +1810,7 @@ function hubRender(){const t=$('#hubTxt');if(!t)return;const at=+localStorage.ge
 async function hubPair(){const pw=$('#hubPw').value;if(!pw)return toast('Tape le mot de passe du Hub');localStorage.setItem('pn_hubUrl',($('#hubUrl').value||HUBDEF).trim());
   try{toast('Connexion…');const r=await fetch(HUBURL()+'/api/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw,name:'Restaurant '+(native()?'(appli Android)':'(web)'),type:'autre',platform:'Appli Restaurant'})}),j=await r.json().catch(()=>({}));
     if(!r.ok||!j.token)return toast('⚠ '+(j.error||('Erreur '+r.status)));
-    localStorage.setItem('pn_hubTok',j.token);$('#hubPw').value='';localStorage.removeItem('pn_hubErr');hubRender();toast('✔ Relié à Atelier Hub');
+    localStorage.setItem('pn_hubTok',j.token);$('#hubPw').value='';try{setTimeout(carteKeyEnsure,500)}catch(e){}localStorage.removeItem('pn_hubErr');hubRender();toast('✔ Relié à Atelier Hub');
     const ok=await hubUp('sauvegarde_'+todayS()+'.json',backupJSON(),'application/json',true);if(ok)toast('✔ Premier fichier envoyé dans « restaurant »')}
   catch(e){toast('⚠ Hub injoignable : '+(e.message||e))}}
 
@@ -1836,12 +1836,17 @@ async function hubShow(f){hubOv(f.name.replace(/\.pdf$/i,'').replace(/_/g,' '));
 
 /* carte en ligne : cocher / décocher un plat (disponible ou épuisé) */
 function carteLien(){return 'https://lacroixvert.duckdns.org'}
+/* clé « carte » : partagée par l'appli à toutes les tablettes (cuisine…) pour gérer la carte sans mot de passe du Hub */
+function CARTEKEY(){try{return (CFG&&CFG.carteKey)||''}catch(e){return ''}}
+async function carteReq(path,opt){opt=opt||{};if(HUBON())return hubReq(path,opt);const k=CARTEKEY();if(!k)throw new Error('Hub non relié');
+  opt.headers=Object.assign({'X-Carte-Key':k},opt.headers||{});const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);try{opt.signal=c.signal;return await fetch(HUBURL()+path,opt)}finally{clearTimeout(t)}}
+async function carteKeyEnsure(){if(!HUBON()||CARTEKEY())return;try{const r=await hubReq('/api/carte/key',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)return;const j=await r.json();if(j&&j.key){CFG.carteKey=j.key;put('cfg',CFG);try{if(typeof cloudOn==='function'&&cloudOn()&&typeof syncOnce==='function')syncOnce()}catch(e){}}}catch(e){}}
 async function hubCarte(){if(!HUBON())return toast('Relie d\'abord l\'appli au Hub');hubOv('Carte en ligne');carteUI($('#hubOvB'),true)}
-async function renderCarte(){const adm=(()=>{try{const u=CUR_U();return !u||u.role==='admin'}catch(e){return true}})();const B=$('#carteBox');if(!HUBON()){B.innerHTML='<div class="card"><p>Cette tablette n\'est pas encore reliée au Hub.</p>'+(adm?'<input type="password" id="cartePw" placeholder="Mot de passe du Hub" style="width:100%;padding:10px;margin:6px 0;font-size:16px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box"><button class="btn ok" id="carteLink">🔗 Relier au Hub</button>':'<p class="meta">Demande au responsable de la relier (Réglages → Atelier Hub → Relier).</p>')+'</div>';const l=$('#carteLink');if(l)l.onclick=async()=>{$('#hubPw').value=$('#cartePw').value;await hubPair();renderCarte()};return}carteUI(B,adm)}
+async function renderCarte(){carteKeyEnsure();const adm=HUBON()&&(()=>{try{const u=CUR_U();return !u||u.role==='admin'}catch(e){return true}})();const B=$('#carteBox');if(!HUBON()&&!CARTEKEY()){B.innerHTML='<div class="card"><p>Cette tablette n\'est pas encore reliée au Hub.</p>'+(adm?'<input type="password" id="cartePw" placeholder="Mot de passe du Hub" style="width:100%;padding:10px;margin:6px 0;font-size:16px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box"><button class="btn ok" id="carteLink">🔗 Relier au Hub</button>':'<p class="meta">Le responsable doit d\'abord la relier une fois (Réglages → Atelier Hub → Relier) : ensuite elle se connecte toute seule.</p>')+'</div>';const l=$('#carteLink');if(l)l.onclick=async()=>{$('#hubPw').value=$('#cartePw').value;await hubPair();renderCarte()};return}carteUI(B,adm)}
 async function carteUI(B,adm){B.innerHTML='<p>Chargement…</p>';const reload=()=>carteUI(B,adm);
-  const post=(u,b)=>hubReq(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+  const post=(u,b)=>carteReq(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
   const ibox='width:100%;padding:10px;margin:2px 0 10px;font-size:16px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box';
-  try{const r=await hubReq('/api/carte/admin');if(!r.ok)throw new Error('Hub '+r.status+' (mets à jour le Hub)');const D=await r.json(),out=new Set(D.out||[]);
+  try{const r=await carteReq('/api/carte/admin');if(!r.ok)throw new Error('Hub '+r.status+' (mets à jour le Hub)');const D=await r.json(),out=new Set(D.out||[]);
     const prix=p=>p?'<b style="color:#8a6d2b;font-size:14px;white-space:nowrap">'+esc(p)+'</b>':'';
     const row=(i,ex)=>'<div style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><label style="flex:1;display:flex;gap:10px;align-items:center;padding:10px 8px;background:#fff;border:1px solid #ddd;border-radius:10px;font-size:16px;min-width:0"><input type="checkbox" data-id="'+i.id+'" '+((ex?i.out:out.has(i.id))?'':'checked')+' style="width:24px;height:24px;margin:0;flex:none"><span style="flex:1;min-width:0">'+esc(i.name)+(i.perime?' <i style="color:#b3261e;font-size:12px">(expiré)</i>':'')+'</span>'+prix(i.price)+'<b class="cst" style="font-size:12px"></b></label>'+(adm?'<button class="btn" data-ed="'+i.id+'" style="padding:10px 12px;font-size:18px">✎</button>':'')+(ex&&adm?'<button class="btn" data-del="'+i.id+'" style="padding:10px 12px;font-size:18px;background:#b3261e">✕</button>':'')+'</div>';
     const byId={};D.pages.forEach(pg=>pg.blocs.forEach(b=>[...(b.items||[]),...(b.groupes||[]).flatMap(g=>g.items)].forEach(i=>byId[i.id]=i)));
@@ -1884,7 +1889,7 @@ async function hubAll(){if(HUBALL||!HUBON())return;HUBALL=true;try{const T=today
     while(y<ty||(y===ty&&m<=tm)){const a=ymd(new Date(y,m,1)),b=ymd(new Date(y,m+1,0));toast('Envoi heures '+a.slice(0,7)+'…');(await hubUp('Heures_'+a.slice(0,7)+'.html',await heuresHTML(a,b>T?T:b),'text/html',true))?ok++:ko++;m++;if(m>11){m=0;y++}}
     toast(ko?'⚠ '+ok+' envoyés, '+ko+' échecs (voir l\'erreur)':'✔ Tout est envoyé : '+ok+' fichiers dans « restaurant »')}
   catch(e){toast('⚠ '+(e.message||e))}finally{HUBALL=false}}
-if($('#hubConn')){$('#hubConn').onclick=hubPair;$('#hubAll').onclick=hubAll;$('#hubView').onclick=hubList;$('#hubCarte').onclick=hubCarte;$('#hubOff').onclick=()=>{if(confirm('Délier cette appli du Hub ?')){localStorage.removeItem('pn_hubTok');hubRender()}};setTimeout(hubRender,900)}
+if($('#hubConn')){$('#hubConn').onclick=hubPair;$('#hubAll').onclick=hubAll;$('#hubView').onclick=hubList;$('#hubCarte').onclick=hubCarte;$('#hubOff').onclick=()=>{if(confirm('Délier cette appli du Hub ?')){localStorage.removeItem('pn_hubTok');hubRender()}};setTimeout(hubRender,900);setTimeout(carteKeyEnsure,6000)}
 let PCDIR=null;
 async function pcDirGet(){if(PCDIR)return PCDIR;if(!idb)return null;return new Promise(res=>{try{const q=idb.transaction(ST).objectStore(ST).get('fsdir');q.onsuccess=()=>{PCDIR=q.result||null;res(PCDIR)};q.onerror=()=>res(null)}catch(e){res(null)}})}
 async function pcWrite(dir,name,content){const f=await dir.getFileHandle(name,{create:true});const w=await f.createWritable();await w.write(content);await w.close()}
